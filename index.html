@@ -191,6 +191,7 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
       <button id="undo" title="Ctrl+Z">Geri al</button>
       <label class="btn">Excel'den içe aktar<input type="file" id="imp" accept=".xlsx,.xls" hidden></label>
       <button class="pri" id="gen">Ayı otomatik planla</button>
+      <button id="mclr">Ayı sıfırla</button>
       <button class="grn" id="xlsx">Excel'e aktar</button>
     </div>
   </div>
@@ -643,6 +644,8 @@ $('#prev').onclick=()=>moveMonth(-1);$('#next').onclick=()=>moveMonth(1);
 $('#undo').onclick=undo;
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();undo()}});
 $('#gen').onclick=genMonth;
+$('#mclr').onclick=e=>{const b=e.target;if(!ops().length)return toast('Bu ayda görev yok');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Emin misiniz? Tekrar basın';b.style.color='var(--red)';setTimeout(()=>{delete b.dataset.sure;b.textContent='Ayı sıfırla';b.style.color=''},4000);return}
+  const n=ops().length;delete b.dataset.sure;b.textContent='Ayı sıfırla';b.style.color='';mutate(()=>{S.plan[mk()]=[]});toast(n+' görev silindi. Ay boş (Geri al ile geri getirilebilir)')};
 $('#dgen').onclick=()=>{if(dayOps(S.day).length)return toast('Bu gün dolu. Yeniden oluşturmak için önce “Günü temizle”.');let n=0;mutate(()=>{n=genDay(S.day,usedCounts(),routeUse())});toast(n?n+' görev oluşturuldu':'Timlerde üye yok ya da herkes izinli')};
 $('#addop').onclick=()=>mutate(()=>{const L=dayOps(S.day),last=L[L.length-1];const s=last?Math.min(min(last.e)+15,1380):480;
   const t=nightTeam(S.day);ops().push({id:uid(),d:S.day,team:t?t.id:'',s:hm(s),e:hm(Math.min(s+120,1439)),mode:'SABİT KONTROL',gg:'oto',route:'',mem:t?t.members.map(p=>({p,c:''})):[]})});
