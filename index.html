@@ -142,6 +142,20 @@ table{border-collapse:collapse;font-size:14px}
 .box label.f small{font-weight:400;color:var(--mut);font-size:13px}
 .note{color:var(--mut);font-size:14px;margin:6px 0 0}
 .slot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+/* personel seçenekleri */
+.pdet>td{background:var(--soft);padding:12px 10px 14px!important}
+.pbox{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 22px}
+.pbox h3{margin:0 0 8px}
+.pbox .lbl{margin:6px 0 4px;font-weight:600}
+.pbox label.f{display:grid;gap:4px;font-weight:600}
+label.ck{display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:8px;cursor:pointer}
+.lvrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px;gap:6px;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.lvrow select{grid-column:1/-1}
+.lvrow input[type=date]{width:100%}
+.lvt{display:inline-block;font-size:12px;font-weight:800;padding:2px 7px;border-radius:6px;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);margin:1px 0}
+button.on{border-color:var(--ink)}
+#ppas{margin-top:14px}#ppas summary{cursor:pointer;font-weight:600;color:var(--mut)}
+.issues li.i{border-color:var(--blue)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92vw;z-index:9}
 #toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
@@ -233,7 +247,7 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
   <section class="view" id="v-kisi">
     <div class="acts" style="margin-bottom:12px"><button class="grn" id="xlsx2">Excel'e aktar</button><span class="note" style="margin:0">Plan, kişi çizelgesi (görev sayısı ve saat), K kodu dağılımı ve hedefler tek dosyada, ayrı sayfalarda iner.</span></div>
     <div class="scroll"><table class="pg" id="pg"></table></div>
-    <p class="note">Hücrede o gün kaç göreve çıktığı ve toplam saati yazar. Tıklayınca o güne gidersiniz.</p>
+    <p class="note">Hücrede o gün kaç göreve çıktığı ve toplam saati yazar. Tıklayınca o güne gidersiniz. <span id="lvleg"></span></p>
     <h2>Kişi başına K kodu dağılımı</h2>
     <div class="scroll"><table class="form" id="pk"></table></div>
   </section>
@@ -248,7 +262,8 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
     <h2 style="margin-top:6px">Personel</h2>
     <div class="scroll"><table class="form" id="ptable"></table></div>
     <p style="margin-top:10px"><button id="addp">+ Personel ekle</button></p>
-    <p class="note">İzin günlerini bu ay için yazın: 5, 12, 20-22. İzinli personel o gün otomatik planlamada görevden düşer.</p>
+    <p class="note">İzin, rapor, kısıtlar ve bu aya özel tim için kişinin satırındaki <b>Seçenekler</b> düğmesini kullanın. Otomatik planlama bunlara uyar.</p>
+    <div id="ppas"></div>
     <h2>Timler</h2>
     <div class="scroll"><table class="form" id="ttable"></table></div>
     <p style="margin-top:10px"><button id="addt">+ Tim ekle</button></p>
@@ -329,7 +344,7 @@ function seed(){
   const sl=(s,e,mode='sabit')=>({s,e,mode});
   return {v:2,y:now.getFullYear(),m:now.getMonth(),day:now.getDate(),
     settings:{t1:'{AY} {YIL} AYI AYLIK TRAFİK KONTROL PLANI',t2:'{AY} {YIL} AYI AYLIK TRAFİK KONTROL PLANI',
-      dayStart:'07:00',nightStart:'17:30',minPeople:2,maxPerDay:6,minGap:0,jitter:true,sameCode:true,
+      dayStart:'07:00',nightStart:'17:30',minPeople:2,maxPerDay:6,minGap:0,jitter:true,sameCode:true,maxPeople:0,fill:true,
       signs:[{label:'TANZİM EDEN',name:'',rank:'',pos:''},{label:'KONTROL EDEN',name:'',rank:'',pos:''},{label:'KOORDİNASYON',name:'',rank:'',pos:''}]},
     codes,routes,teams,people:[],
     rotation:{order:teams.filter(t=>t.rot).map(t=>t.id),anchor:'2026-12-01'},
@@ -341,6 +356,18 @@ let S=null;
 try{S=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
 if(!S||S.v!==2)S=seed();
 if(S.settings.sameCode===undefined)S.settings.sameCode=true;
+// eski kayıtları yeni biçime çevir: ay ay yazılan izin günleri → tarih aralıklı, türlü izin kayıtları
+function migrate(D){const P=n=>String(n).padStart(2,'0');D.settings.maxPeople??=0;D.settings.fill??=true;
+  for(const p of D.people||[]){
+    if(!Array.isArray(p.lv)){p.lv=[];
+      for(const k in p.leave||{}){const [y,m]=k.split('-').map(Number),nd=new Date(y,m,0).getDate(),set=new Set();
+        String(p.leave[k]||'').split(/[,; ]+/).forEach(x=>{const r=x.split('-').map(Number);if(r[0]>0)for(let i=r[0];i<=Math.min(r[1]||r[0],nd);i++)set.add(i)});
+        const ds=[...set].sort((a,b)=>a-b);
+        for(let i=0;i<ds.length;){let j=i;while(j+1<ds.length&&ds[j+1]===ds[j]+1)j++;p.lv.push({id:uid(),t:'yillik',a:`${y}-${P(m)}-${P(ds[i])}`,b:`${y}-${P(m)}-${P(ds[j])}`});i=j+1}}
+      delete p.leave}
+    p.lim??={};p.tx??={}}
+  return D}
+migrate(S);
 let storeOk=true;try{localStorage.setItem(SKEY+'-t','1');localStorage.removeItem(SKEY+'-t')}catch(e){storeOk=false}
 const save=()=>{if(!storeOk)return;try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){storeOk=false;toast('Tarayıcı kaydı yapılamadı; yedek almayı unutmayın')}};
 const undoStack=[];
@@ -367,7 +394,43 @@ const tshort=t=>t?t.name.split('.J')[0]:'?';
 const tcolor=t=>TC[Math.max(0,S.teams.indexOf(t))%TC.length];
 const codeTxt=c=>c?c.code+' '+c.desc:'';
 const fmtTitle=t=>t.replace('{AY}',up(AY[S.m])).replace('{YIL}',S.y);
-function leaves(p){const set=new Set();String(p.leave?.[mk()]||'').split(/[,; ]+/).forEach(x=>{const r=x.split('-').map(Number);if(r[0]>0)for(let i=r[0];i<=(r[1]||r[0]);i++)set.add(i)});return set}
+/* ---------- personel: izin, kısıt, tim, yük ---------- */
+const LT={yillik:['Yıllık izin','İz','#00a05a'],rapor:['Rapor','Rp','#e6261f'],mazeret:['Mazeret izni','Mz','#b26b00'],gorev:['Görevlendirme','Gr','#7a3cff'],egitim:['Eğitim / kurs','Eğ','#0a5cff'],musait:['Müsait değil','Md','#5b6472']};
+const lt0=t=>LT[t]||LT.yillik,ltn=t=>lt0(t)[0];
+const iso=(y,m,d)=>{const x=new Date(y,m,d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const rng=ds=>{const o=[];for(let i=0;i<ds.length;){let j=i;while(j+1<ds.length&&ds[j+1]===ds[j]+1)j++;o.push(j>i?ds[i]+'–'+ds[j]:ds[i]);i=j+1}return o.join(', ')};
+// seçili ayda gün → izin türü
+function leaveMap(p){const r={},n=ndays(),a0=iso(S.y,S.m,1),b0=iso(S.y,S.m,n);
+  for(const l of p?.lv||[]){if(!l.a)continue;const b=l.b&&l.b>=l.a?l.b:l.a;if(b<a0||l.a>b0)continue;
+    const s=l.a<a0?1:+l.a.slice(8),e=b>b0?n:+b.slice(8);for(let d=s;d<=e;d++)r[d]??=l.t}
+  return r}
+function leaves(p){return new Set(Object.keys(leaveMap(p)).map(Number))}
+// timin bu ayki üyeleri: kalıcı üyeler (pasif ve bu ay başka timde olanlar hariç) + bu ay geçici gelenler
+function tmem(t){if(!t)return [];const k=mk(),tx=p=>p.tx&&p.tx[k];
+  return [...t.members.map(id=>byId(S.people,id)).filter(p=>p&&!p.off&&!tx(p)),...S.people.filter(p=>!p.off&&tx(p)===t.id)]}
+// bu ay listelerde görünecekler: aktifler + bu ay görevi olan pasifler
+function monthPeople(){const u=new Set();for(const o of ops())for(const m of o.mem)u.add(m.p);return S.people.filter(p=>!p.off||u.has(p.id))}
+function pload(pid){const r={n:0,h:0,g:0,we:0};for(const o of ops())if(o.mem.some(m=>m.p===pid)){r.n++;r.h+=durH(o);if(gg(o)==='GECE')r.g++;if(offDay(o.d))r.we++}return r}
+const score=p=>{const l=pload(p.id);return l.h+2*l.g+1.5*l.we};
+// otomatik planlamada bu kişi bu göreve yazılabilir mi
+function canWork(p,o){
+  if(!p||p.off||leaves(p).has(o.d))return false;
+  const L=p.lim||{},st=S.settings;
+  if(L.noNight&&gg(o)==='GECE')return false;
+  if(L.noWe&&offDay(o.d))return false;
+  if(L.wd&&L.wd.includes(wday(o.d)))return false;
+  if(L.maxN||L.maxH){const l=pload(p.id);if(L.maxN&&l.n>=L.maxN)return false;if(L.maxH&&l.h+durH(o)>L.maxH+1e-9)return false}
+  const sp=span(o),mine=ops().filter(x=>x!==o&&x.d===o.d&&x.mem.some(m=>m.p===p.id));
+  if(mine.length>=st.maxPerDay)return false;
+  for(const x of mine){const q=span(x);if(sp&&q&&sp[0]<q[1]+st.minGap&&q[0]<sp[1]+st.minGap)return false}
+  return true}
+// görev için kişileri seç: timden uygun olanlar; fazlaysa en az yüklüler, eksikse başka timlerden en az yüklülerle tamamla
+function pickMembers(t,o){const st=S.settings,own=tmem(t);
+  const bySc=L=>L.map(p=>[p,score(p)+Math.random()*.01]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+  let mem=own.filter(p=>canWork(p,o));const mx=+st.maxPeople||0;
+  if(mx&&mem.length>mx)mem=bySc(mem).slice(0,mx);
+  if(st.fill&&mem.length&&mem.length<st.minPeople)mem.push(...bySc(S.people.filter(p=>!own.includes(p)&&canWork(p,o))).slice(0,st.minPeople-mem.length));
+  return mem}
 function parseDays(s){const set=new Set();String(s).split(/[,; ]+/).forEach(x=>{const r=x.split('-').map(Number);if(r[0]>0)for(let i=r[0];i<=(r[1]||r[0]);i++)if(i<=ndays())set.add(i)});return [...set]}
 function nightTeam(d){const ord=S.rotation.order.map(team).filter(Boolean);if(!ord.length)return null;
   const a=String(S.rotation.anchor||'').split('-').map(Number);if(!a[0])return ord[0];
@@ -386,7 +449,12 @@ function check(){
     const seen=new Set();
     for(const m of o.mem){const p=byId(S.people,m.p);if(!p){add('e',o.d,o,'Personel seçilmemiş');continue}
       if(seen.has(p.id))add('e',o.d,o,p.name+' aynı görevde iki kez yazılmış');seen.add(p.id);
-      if(leaves(p).has(o.d))add('e',o.d,o,p.name+' bu gün izinli');
+      const lt=leaveMap(p)[o.d];if(lt)add('e',o.d,o,`${p.name} bu gün izinli (${ltn(lt)})`);
+      if(p.off)add('w',o.d,o,p.name+' pasif personel');
+      const pl=p.lim||{};
+      if(pl.noNight&&gg(o)==='GECE')add('w',o.d,o,p.name+' gece görevine yazılmamalı (kişi kısıtı)');
+      if(pl.noWe&&offDay(o.d))add('w',o.d,o,p.name+' hafta sonu / tatilde görev almamalı (kişi kısıtı)');
+      if(pl.wd&&pl.wd.includes(wday(o.d)))add('w',o.d,o,`${p.name} ${GNU[wday(o.d)]} günleri çalışamıyor (kişi kısıtı)`);
       const c=byId(S.codes,m.c);
       if(!c)add('w',o.d,o,p.name+' için K kodu seçilmemiş');
       else{const g=gg(o);
@@ -400,6 +468,9 @@ function check(){
     for(let i=1;i<L.length;i++){const gap=L[i][0]-L[i-1][1];
       if(gap<0){add('e',+d,L[i][2],`${p.name} aynı saatte iki görevde (${L[i-1][2].s}–${L[i-1][2].e} ile çakışıyor)`)}
       else if(gap<st.minGap)add('w',+d,L[i][2],`${p.name}: önceki görevle arada ${gap} dk var (en az ${st.minGap})`)}}
+  for(const p of S.people){const pl=p.lim||{};if(!pl.maxN&&!pl.maxH)continue;const l=pload(p.id);
+    if(pl.maxN&&l.n>pl.maxN)add('w',null,null,`${p.name}: bu ay ${l.n} görev (kişiye konan sınır ${pl.maxN})`);
+    if(pl.maxH&&l.h>pl.maxH+1e-9)add('w',null,null,`${p.name}: bu ay ${nf(l.h,1)} saat görev (kişiye konan sınır ${pl.maxH})`)}
   for(let d=1;d<=n;d++)if(!dayOps(d).length)add('w',d,null,`${d} ${AY[S.m]} ${GNU[wday(d)]}: hiç görev yok`);
   return out;
 }
@@ -424,17 +495,37 @@ function genDay(d,used,ru){
   const jobs=[];if(P)tp.prev.forEach(s=>jobs.push([P,s]));if(N)tp.duty.forEach(s=>jobs.push([N,s]));sup.forEach(t=>tp.sup.forEach(s=>jobs.push([t,s])));
   let made=0;const le={};
   for(const [t,sl] of jobs){
-    const mem=t.members.map(pid=>byId(S.people,pid)).filter(p=>p&&!leaves(p).has(d));
-    if(!mem.length)continue;
+    if(!tmem(t).length)continue;
     let s=min(sl.s),e=min(sl.e);
     const lim=(le[t.id]??-1e9)+S.settings.minGap;
     if(S.settings.jitter&&s>0){const J=[-15,0,15,0].sort(()=>Math.random()-.5);const j=J.find(j=>s+j>=0&&e+j<=1439&&s+j>=lim);if(j!=null)s+=j,e+=j}
     if(s<lim){const L=e-s;s=lim;e=Math.min(1439,s+L)}
-    le[t.id]=sl.e==='23:59'?1439:e;
     const o={id:uid(),d,team:t.id,s:hm(s),e:sl.e==='23:59'?'23:59':hm(e),mode:sl.mode==='seyir'?'SEYİR H.KONTROL':'SABİT KONTROL',gg:'oto',route:'',mem:[]};
+    const mem=pickMembers(t,o);if(!mem.length)continue;
+    le[t.id]=sl.e==='23:59'?1439:e;
     o.route=pickRoute(o.mode,d,t.id,ru);ops().push(o);
     o.mem=mem.map(p=>({p:p.id,c:''}));assignCodes(o,used);made++}
   return made}
+// önceki ayın düzenini bu aya taşı: her gün için aynı timin nöbetçi olduğu, aynı türden (hafta içi / hafta sonu-tatil) bir gün seçilir,
+// o günün görevleri (saat, kontrol şekli, güzergâh) kopyalanır; kişiler bu ayın izin/kısıtlarına göre, K kodları hedeflere göre yeniden verilir
+function copyPrev(){
+  const pk=mk(S.y,S.m-1),src=S.plan[pk]||[],pm=AY[new Date(S.y,S.m-1,1).getMonth()];
+  if(!src.length)return toast(pm+' ayında görev yok');
+  if(ops().length)return toast('Bu ayda görev var. Önce “Ayı sıfırla”.');
+  const np=ndays(S.y,S.m-1),ph=S.hol[pk]||[],byPd={};src.forEach(o=>(byPd[o.d]??=[]).push(o));
+  const info=Object.keys(byPd).map(Number).map(pd=>{const w=wday(pd-np);return {pd,N:nightTeam(pd-np),off:w===0||w===6||ph.includes(pd),w,used:0}});
+  let made=0,fb=0;
+  mutate(()=>{const used=usedCounts(),ru=routeUse();
+    for(let d=1;d<=ndays();d++){const N=nightTeam(d),off=offDay(d),w=wday(d);
+      const c=info.filter(x=>x.N===N&&x.off===off).sort((a,b)=>(a.w===w?0:1)-(b.w===w?0:1)||a.used-b.used||Math.abs(a.pd-d)-Math.abs(b.pd-d));
+      if(!c.length){made+=genDay(d,used,ru);fb++;continue}
+      c[0].used++;
+      for(const so of byPd[c[0].pd].slice().sort((a,b)=>(min(a.s)||0)-(min(b.s)||0))){
+        const o={id:uid(),d,team:so.team,s:so.s,e:so.e,mode:so.mode,gg:so.gg,route:so.route,mem:[]},t=team(so.team);
+        const mem=t?pickMembers(t,o):so.mem.map(m=>byId(S.people,m.p)).filter(p=>canWork(p,o));
+        if(!mem.length)continue;
+        o.mem=mem.map(p=>({p:p.id,c:''}));ops().push(o);if(o.route)ru[o.route]=(ru[o.route]||0)+1;assignCodes(o,used);made++}}});
+  toast(`${pm} ayından ${made} görev kopyalandı${fb?` · ${fb} gün için benzer gün bulunamadı, şablondan oluşturuldu`:''}`)}
 function assignCodes(o,used){const taken=new Set();
   if(S.settings.sameCode&&o.mem.length){const c=pickCode(o,o.mem[0].p,used,taken);used[c]=(used[c]||0)+o.mem.length-1;o.mem.forEach(m=>m.c=c)}
   else o.mem.forEach(m=>m.c=pickCode(o,m.p,used,taken))}
@@ -457,7 +548,9 @@ function render(){
   const encB=ENC&&S.encLoaded!==ENC.id?`<div class="banner" style="border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--bg))"><div><b>Hazır plan: ${esc(ENC.name)}</b><br>Size verilen şifreyi girip planı açın.</div><form class="encf acts"><input type="password" class="encp" placeholder="Şifre" autocomplete="off" autocapitalize="off" spellcheck="false" style="min-height:44px;width:180px"><button class="grn">Planı aç</button></form></div>`:'';
   $('#banner').innerHTML=encB+(!storeOk?`<div class="banner" style="border-color:var(--red)"><div><b>Bu görünümde veriler kaydedilemiyor.</b> Sayfayı kapatınca yaptığınız değişiklikler kaybolur. Çıkmadan önce yedek alın.</div><button class="bakb">Yedek indir</button></div>`:'')+
     (!S.people.length?`<div class="banner"><div><b>Başlamak için mevcut planınızı içe aktarın.</b> Aylık trafik kontrol planı Excel’ini seçin; personel, timler, K kodları, güzergâhlar ve o ayın görevleri otomatik okunur. Veriler yalnızca bu cihazda kalır.</div><label class="btn pri">Excel seç<input type="file" class="impb" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>`
-    :(bd===null||bd>=7)?`<div class="banner"><div><b>${bd===null?'Henüz yedek alınmadı.':bd+' gündür yedek alınmadı.'}</b> Veriler yalnızca bu cihazın tarayıcısında duruyor; tarayıcı verileri silinirse plan da gider.</div><button class="bakb">Yedek indir</button></div>`:'');
+    :(bd===null||bd>=7)?`<div class="banner"><div><b>${bd===null?'Henüz yedek alınmadı.':bd+' gündür yedek alınmadı.'}</b> Veriler yalnızca bu cihazın tarayıcısında duruyor; tarayıcı verileri silinirse plan da gider.</div><button class="bakb">Yedek indir</button></div>`:'')+
+    (()=>{const pc=(S.plan[mk(S.y,S.m-1)]||[]).length,pm=AY[new Date(S.y,S.m-1,1).getMonth()];if(!S.people.length||ops().length||!pc)return '';
+      return `<div class="banner"><div><b>${AY[S.m]} ${S.y} henüz boş.</b> ${pm} ayının düzenini (${pc} görev) bu aya taşıyabilirsiniz: aynı timin nöbetçi olduğu benzer günlerin saatleri ve güzergâhları kopyalanır; kişiler bu ayın izin ve kısıtlarına göre, K kodları hedeflere göre yeniden verilir.</div><div class="acts"><button class="pri cpm">${pm} ayından kopyala</button><button class="genb">Şablondan otomatik planla</button></div></div>`})();
   renderDay(iss);renderDoc();renderReport();renderPeopleGrid();renderCodes();renderPeople();renderTpl();renderSettings();
 }
 function renderDay(iss){
@@ -472,7 +565,8 @@ function renderDay(iss){
   $('#dmeta').textContent=`${L.length} görev · ${hrs.toLocaleString('tr',{maximumFractionDigits:1})} saat · nöbetçi tim: ${N?N.name:'belirlenmedi'}${offDay(d)?' · hafta sonu/tatil şablonu':''}`;
   $('#dhol').textContent=isHol(d)?'Tatili kaldır':'Tatil işaretle';
   const im={};iss.forEach(i=>{if(i.op)(im[i.op]??=[]).push(i)});
-  const pOpts=sel=>`<option value="">— personel —</option>`+S.people.map(p=>`<option value="${p.id}"${p.id===sel?' selected':''}>${esc(p.name)} (${esc(p.rank)})</option>`).join('');
+  const lmc={},pOpts=sel=>`<option value="">— personel —</option>`+S.people.filter(p=>!p.off||p.id===sel).map(p=>{const lt=(lmc[p.id]??=leaveMap(p))[d];
+    return `<option value="${p.id}"${p.id===sel?' selected':''}>${esc(p.name)} (${esc(p.rank)})${p.off?' · pasif':''}${lt?' · '+esc(ltn(lt)):''}</option>`}).join('');
   const cOpts=sel=>`<option value="">— K kodu seçin —</option>`+S.codes.map(c=>{const t=codeTxt(c);return `<option value="${c.id}"${c.id===sel?' selected':''} title="${esc(t)}">${esc(t.length>78?t.slice(0,76)+'…':t)}</option>`}).join('');
   $('#ops').innerHTML=L.length?L.map(o=>{const g=gg(o),m=im[o.id]||[];
     return `<div class="op${g==='GECE'?' night':''}${m.some(x=>x.lvl==='e')?' err':''}" data-op="${o.id}">
@@ -513,15 +607,17 @@ function renderPeopleGrid(){
   for(let d=1;d<=n;d++)h+=`<th class="${isHol(d)?'hol':isWe(d)?'we':''}"><b>${d}</b>${GN[wday(d)]}</th>`;
   h+='<th>Görev</th><th>Saat</th></tr></thead><tbody>';
   const agg={};for(const o of ops())for(const m of o.mem){const a=(agg[m.p]??={});(a[o.d]??=[0,0,0]);a[o.d][0]++;a[o.d][1]+=durH(o);if(gg(o)==='GECE')a[o.d][2]++}
-  for(const p of S.people){const lv=leaves(p),a=agg[p.id]||{};let tg=0,th=0;
-    h+=`<tr><th class="nm">${esc(p.name)}<small>${esc(p.rank)}</small></th>`;
-    for(let d=1;d<=n;d++){const x=a[d];if(x){tg+=x[0];th+=x[1];const al=Math.min(1,.25+x[1]/10),col=x[2]>=x[0]/2?'43,47,107':'255,180,0';h+=`<td class="c" data-go="${d}" style="background:rgba(${col},${al.toFixed(2)});color:${x[2]>=x[0]/2&&al>.5?'#fff':'inherit'}" title="${x[0]} görev, ${x[1]} saat">${x[0]}<small>${+x[1].toFixed(1)}s</small></td>`}
-      else h+=`<td class="c${lv.has(d)?' lv':''}" data-go="${d}">${lv.has(d)?'İz':''}</td>`}
+  const MP=monthPeople();
+  for(const p of MP){const lm=leaveMap(p),a=agg[p.id]||{};let tg=0,th=0;
+    h+=`<tr><th class="nm">${esc(p.name)}<small>${esc(p.rank)}${p.off?' · pasif':''}</small></th>`;
+    for(let d=1;d<=n;d++){const x=a[d],t=lm[d];if(x){tg+=x[0];th+=x[1];const al=Math.min(1,.25+x[1]/10),col=x[2]>=x[0]/2?'43,47,107':'255,180,0';h+=`<td class="c" data-go="${d}" style="background:rgba(${col},${al.toFixed(2)});color:${x[2]>=x[0]/2&&al>.5?'#fff':'inherit'}" title="${x[0]} görev, ${x[1]} saat${t?' · '+esc(ltn(t)):''}">${x[0]}<small>${+x[1].toFixed(1)}s</small></td>`}
+      else h+=t?`<td class="c lv" data-go="${d}" style="color:${lt0(t)[2]};background:color-mix(in srgb,${lt0(t)[2]} 15%,transparent)" title="${esc(ltn(t))}">${lt0(t)[1]}</td>`:`<td class="c" data-go="${d}"></td>`}
     h+=`<td><b>${tg}</b></td><td>${+th.toFixed(1)}</td></tr>`}
-  $('#pg').innerHTML=S.people.length?h+'</tbody>':'<tr><td style="padding:20px">Personel yok.</td></tr>';
+  $('#pg').innerHTML=MP.length?h+'</tbody>':'<tr><td style="padding:20px">Personel yok.</td></tr>';
+  $('#lvleg').innerHTML=Object.values(LT).map(([nm,sh,c])=>`<span class="lvt" style="--c:${c}">${sh}</span> ${nm}`).join(' · ');
   const cnt={};for(const o of ops())for(const m of o.mem){(cnt[m.p]??={})[m.c]=(cnt[m.p][m.c]||0)+1}
   const used=S.codes.filter(c=>ops().some(o=>o.mem.some(m=>m.c===c.id)));
-  $('#pk').innerHTML=`<tr><th>Personel</th>${used.map(c=>`<th class="n" title="${esc(codeTxt(c))}" style="white-space:normal;min-width:70px">${esc(codeLabel(c,used))}</th>`).join('')}<th class="n">Toplam</th></tr>`+S.people.map(p=>{const r=cnt[p.id]||{};return `<tr><td>${esc(p.name)}</td>${used.map(c=>`<td class="n">${r[c.id]||''}</td>`).join('')}<td class="n"><b>${Object.values(r).reduce((a,b)=>a+b,0)}</b></td></tr>`}).join('');
+  $('#pk').innerHTML=`<tr><th>Personel</th>${used.map(c=>`<th class="n" title="${esc(codeTxt(c))}" style="white-space:normal;min-width:70px">${esc(codeLabel(c,used))}</th>`).join('')}<th class="n">Toplam</th></tr>`+MP.map(p=>{const r=cnt[p.id]||{};return `<tr><td>${esc(p.name)}</td>${used.map(c=>`<td class="n">${r[c.id]||''}</td>`).join('')}<td class="n"><b>${Object.values(r).reduce((a,b)=>a+b,0)}</b></td></tr>`}).join('');
 }
 function renderCodes(){
   const u=usedCounts();
@@ -532,10 +628,42 @@ function renderCodes(){
   <td class="n"><input type="number" min="0" data-k="target" value="${c.target}"></td><td class="n"><b>${n}</b></td>
   <td><div class="bar" title="${n} / ${c.target}"><i class="${r>1.15?'hi':r<.85?'lo':''}" style="width:${Math.min(100,r*100)}%"></i></div></td><td><button class="x" data-del="${c.id}" aria-label="Kodu sil">×</button></td></tr>`}).join('');
 }
+const ttag=t=>`<span class="tag" style="background:${tcolor(t)}">${esc(tshort(t))}</span>`;
+const pRefs=()=>{const r=new Set();for(const m in S.plan)S.plan[m].forEach(o=>o.mem.forEach(x=>r.add(x.p)));return r};
+function pDetail(p,hasRef){const k=mk(),l=p.lim||{},a0=iso(S.y,S.m,1);
+  const cur=(p.lv||[]).filter(x=>(x.b||x.a||'9')>=a0).sort((x,y)=>(x.a||'')<(y.a||'')?-1:1),old=(p.lv||[]).length-cur.length;
+  const perm=S.teams.filter(t=>t.members.includes(p.id)).map(t=>tshort(t)+' timi').join(', ')||'timsiz';
+  return `<tr class="pdet" data-pid="${p.id}"><td colspan="7"><div class="pbox">
+  <div><h3>Görev kısıtları</h3>
+    <label class="ck"><input type="checkbox" data-l="noNight"${l.noNight?' checked':''}>Gece görevi verilmesin</label>
+    <label class="ck"><input type="checkbox" data-l="noWe"${l.noWe?' checked':''}>Hafta sonu ve tatilde görev verilmesin</label>
+    <div class="acts" style="margin:2px 0 8px;align-items:end"><label class="f">Ayda en çok görev<input type="number" min="0" data-l="maxN" value="${l.maxN||''}" placeholder="sınırsız" style="width:120px"></label><label class="f">Ayda en çok saat<input type="number" min="0" data-l="maxH" value="${l.maxH||''}" placeholder="sınırsız" style="width:120px"></label></div>
+    <p class="lbl">Çalışamadığı günler</p><div class="chips">${[1,2,3,4,5,6,0].map(w=>`<label><input type="checkbox" data-wd="${w}"${l.wd&&l.wd.includes(w)?' checked':''}>${GNU[w]}</label>`).join('')}</div>
+    <p class="note">Otomatik planlama bunlara uyar. Elle yazılan görevde kural listesinde uyarı çıkar.</p></div>
+  <div><h3>İzin ve rapor</h3>
+    ${cur.map(x=>`<div class="lvrow" data-lid="${x.id}"><select data-v="t" aria-label="İzin türü">${Object.entries(LT).map(([v,[n]])=>`<option value="${v}"${x.t===v?' selected':''}>${n}</option>`).join('')}</select><input type="date" data-v="a" value="${esc(x.a)}" aria-label="Başlangıç tarihi" title="Başlangıç"><input type="date" data-v="b" value="${esc(x.b||x.a)}" aria-label="Bitiş tarihi" title="Bitiş"><button class="x" data-lrm="${x.id}" aria-label="Kaydı sil" title="Kaydı sil">×</button></div>`).join('')||'<p class="note" style="margin:0 0 8px">Bu ay ve sonrası için kayıt yok.</p>'}
+    <button class="sm" data-ladd>+ İzin / rapor ekle</button>
+    <p class="note">İki aya taşan izin (örn. 25 Ocak – 5 Şubat) iki ayda da sayılır. İzinli günlerde otomatik planlama bu kişiyi göreve yazmaz.${old?` Daha eski ${old} kayıt saklanıyor.`:''}</p></div>
+  <div><h3>${esc(AY[S.m])} ${S.y} timi</h3>
+    <select data-tx aria-label="Bu ayki timi"><option value="">Kalıcı timinde (${esc(perm)})</option>${S.teams.map(t=>`<option value="${t.id}"${p.tx?.[k]===t.id?' selected':''}>Bu ay ${esc(t.name)}</option>`).join('')}<option value="-"${p.tx?.[k]==='-'?' selected':''}>Bu ay hiçbir timde değil</option></select>
+    <p class="note">Yalnızca bu ay geçerli; sonraki ay kalıcı timine döner. Timsiz personel yalnızca eksik kalan görevleri tamamlamada kullanılır.</p>
+    <h3 style="margin-top:14px">Durum</h3><div class="acts"><button class="sm" data-pas>Pasife al</button>${hasRef?'':'<button class="sm" data-pdel>Sil</button>'}</div>
+    <p class="note">${hasRef?'Planlarda görevi olduğu için silinemez, pasife alınabilir. ':''}Pasif personel yeni planlara girmez ve listelerden kalkar; geçmiş aylardaki görevleri olduğu gibi kalır.</p></div>
+  </div></td></tr>`}
 function renderPeople(){
-  const k=mk();
-  $('#ptable').innerHTML='<tr><th>Ad soyad</th><th>Rütbe</th><th>Cep telefonu</th><th>Bu ay izinli günler</th><th>Timi</th><th></th></tr>'+S.people.map(p=>`<tr data-id="${p.id}"><td><input data-k="name" value="${esc(p.name)}"></td><td><input data-k="rank" value="${esc(p.rank)}" style="width:170px"></td><td><input data-k="phone" value="${esc(p.phone)}" style="width:150px"></td><td><input data-k="leave" placeholder="örn. 5, 20-22" value="${esc(p.leave?.[k]||'')}" style="width:130px"></td><td>${S.teams.filter(t=>t.members.includes(p.id)).map(t=>`<span class="tag" style="background:${tcolor(t)}">${esc(tshort(t))}</span>`).join(' ')}</td><td><button class="sm" data-del="${p.id}">Sil</button></td></tr>`).join('');
-  $('#ttable').innerHTML='<tr><th>Tim adı (Excel’e aynen yazılır)</th><th>Üyeler</th><th>Nöbete girer</th><th></th></tr>'+S.teams.map(t=>`<tr data-id="${t.id}"><td><span class="tag" style="background:${tcolor(t)}">${esc(tshort(t))}</span> <input data-k="name" value="${esc(t.name)}" style="width:170px"></td><td><div class="chips">${S.people.map(p=>`<label><input type="checkbox" data-k="mem" value="${p.id}"${t.members.includes(p.id)?' checked':''}>${esc(p.name)}</label>`).join('')||'<span class="note">Önce personel ekleyin</span>'}</div></td><td><input type="checkbox" data-k="rot"${S.rotation.order.includes(t.id)?' checked':''}></td><td><button class="sm" data-del="${t.id}">Sil</button></td></tr>`).join('');
+  const k=mk(),open=renderPeople.open||(renderPeople.open=new Set()),refs=pRefs();
+  const lvSum=p=>{const g={};Object.entries(leaveMap(p)).forEach(([d,t])=>(g[t]??=[]).push(+d));
+    return Object.entries(g).map(([t,ds])=>`<span class="lvt" style="--c:${lt0(t)[2]}" title="${esc(ltn(t))}">${lt0(t)[1]} ${rng(ds.sort((a,b)=>a-b))}</span>`).join(' ')||'<span class="note">—</span>'};
+  const limSum=p=>{const l=p.lim||{},a=[];if(l.noNight)a.push('Gece yok');if(l.noWe)a.push('H.sonu yok');if(l.maxN)a.push('Ayda ≤'+l.maxN+' görev');if(l.maxH)a.push('Ayda ≤'+l.maxH+' sa');
+    if(l.wd&&l.wd.length)a.push([1,2,3,4,5,6,0].filter(w=>l.wd.includes(w)).map(w=>GN[w]).join(', ')+' yok');return `<span class="note" style="margin:0">${a.length?esc(a.join(' · ')):'—'}</span>`};
+  const teamCell=p=>{const perm=S.teams.filter(t=>t.members.includes(p.id)).map(ttag).join(' '),x=p.tx?.[k];if(!x)return perm;
+    return `${perm?`<span style="opacity:.45;text-decoration:line-through">${perm}</span> `:''}<span class="note" style="margin:0">bu ay</span> ${x==='-'?'<span class="tag" style="background:#5b6472">timsiz</span>':team(x)?ttag(team(x)):'?'}`};
+  $('#ptable').innerHTML=`<tr><th>Ad soyad</th><th>Rütbe</th><th>Cep telefonu</th><th>${esc(AY[S.m])} izin / rapor</th><th>Timi</th><th>Kısıtlar</th><th></th></tr>`+S.people.filter(p=>!p.off).map(p=>{const op=open.has(p.id);
+    return `<tr data-id="${p.id}"><td><input data-k="name" value="${esc(p.name)}"></td><td><input data-k="rank" value="${esc(p.rank)}" style="width:170px"></td><td><input data-k="phone" value="${esc(p.phone)}" style="width:150px"></td><td>${lvSum(p)}</td><td>${teamCell(p)}</td><td>${limSum(p)}</td><td><button class="sm${op?' on':''}" data-opn="${p.id}" aria-expanded="${op}">Seçenekler ${op?'▴':'▾'}</button></td></tr>`+(op?pDetail(p,refs.has(p.id)):'')}).join('');
+  const pas=S.people.filter(p=>p.off),fm=v=>{const m=String(v).match(/^(\d{4})-(\d{2})$/);return m?AY[+m[2]-1]+' '+m[1]:''};
+  $('#ppas').innerHTML=pas.length?`<details${renderPeople.pasOpen?' open':''}><summary>Pasif personel (${pas.length})</summary><table class="form" style="margin-top:8px"><tr><th>Ad soyad</th><th>Rütbe</th><th>Pasife alındığı ay</th><th></th></tr>${pas.map(p=>`<tr data-pid="${p.id}"><td>${esc(p.name)}</td><td>${esc(p.rank)}</td><td>${esc(fm(p.off))}</td><td><div class="acts"><button class="sm" data-pon>Aktif et</button>${refs.has(p.id)?'':'<button class="sm" data-pdel>Sil</button>'}</div></td></tr>`).join('')}</table></details>`:'';
+  $('#ttable').innerHTML='<tr><th>Tim adı (Excel’e aynen yazılır)</th><th>Üyeler</th><th>Nöbete girer</th><th></th></tr>'+S.teams.map(t=>{const tmp=S.people.filter(p=>!p.off&&p.tx?.[k]===t.id),away=S.people.filter(p=>!p.off&&t.members.includes(p.id)&&p.tx?.[k]&&p.tx[k]!==t.id);
+    return `<tr data-id="${t.id}"><td>${ttag(t)} <input data-k="name" value="${esc(t.name)}" style="width:170px"></td><td><div class="chips">${S.people.filter(p=>!p.off).map(p=>`<label><input type="checkbox" data-k="mem" value="${p.id}"${t.members.includes(p.id)?' checked':''}>${esc(p.name)}</label>`).join('')||'<span class="note">Önce personel ekleyin</span>'}</div>${tmp.length||away.length?`<p class="note" style="margin:4px 0 0">${esc(AY[S.m])}: ${tmp.length?'geçici gelen '+tmp.map(p=>esc(p.name)).join(', '):''}${tmp.length&&away.length?' · ':''}${away.length?'bu ay başka yerde '+away.map(p=>esc(p.name)).join(', '):''}</p>`:''}</td><td><input type="checkbox" data-k="rot"${S.rotation.order.includes(t.id)?' checked':''}></td><td><button class="sm" data-del="${t.id}">Sil</button></td></tr>`}).join('');
   const ord=S.rotation.order.map(team).filter(Boolean);
   $('#rot').innerHTML=`<p style="margin:0 0 10px">Timler her gün sırayla nöbetçi olur. Sıra: ${ord.map((t,i)=>`<span class="tag" style="background:${tcolor(t)}">${esc(tshort(t))}</span> ${i>0?`<button class="sm" data-up="${t.id}" title="Öne al">↑</button>`:''}`).join(' → ')||'—'}</p>
   <label class="f" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">Sıranın ilk timi (${ord[0]?esc(tshort(ord[0])):'—'}) şu tarihte nöbetçi: <input type="date" id="anchor" value="${esc(S.rotation.anchor)}"></label>
@@ -552,7 +680,9 @@ function renderSettings(){
   const F=(k,l,s,t='number')=>`<label class="f">${l}<input type="${t}" data-s="${k}" value="${esc(st[k])}"${t==='number'?' min="0"':''}><small>${s}</small></label>`;
   $('#rules').innerHTML='<h3 style="margin-top:0">Kurallar</h3>'+F('minPeople','Görevde en az kişi','Daha az kişili görevler uyarı verir.')+F('maxPerDay','Kişi başı günlük en çok görev','Bir personelin aynı gün çıkabileceği görev sayısı.')+F('minGap','Görevler arası en az ara (dakika)','Aynı kişinin iki görevi arasında bırakılacak süre. Çakışma her zaman hatadır.')+F('dayStart','Gündüz başlangıcı','Bu saatten sonra başlayan görev GÜNDÜZ sayılır.','time')+F('nightStart','Gece başlangıcı','Bu saatten sonra başlayan görev GECE sayılır. Her görevde elle değiştirilebilir.','time')+
     `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="sameCode"${st.sameCode?' checked':''}> Bir görevde timin tamamına aynı K kodu<small style="margin-left:4px">Excel’de DÜŞÜNCELER hücresi tim boyunca birleşir. Kapalıyken her kişiye ayrı kod verilir.</small></label>`+
-    `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="jitter"${st.jitter?' checked':''}> Otomatik planda saatleri ±15 dk kaydır<small style="margin-left:4px">Görev saatleri her gün aynı olmasın diye.</small></label>`;
+    `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="jitter"${st.jitter?' checked':''}> Otomatik planda saatleri ±15 dk kaydır<small style="margin-left:4px">Görev saatleri her gün aynı olmasın diye.</small></label>`+
+    '<h3>Yük dengesi</h3>'+F('maxPeople','Görevde en çok kişi','0 yazarsanız timin tamamı göreve çıkar. Daha küçük bir sayıda otomatik planlama timden o ay en az yüklü olanları seçer (görev saati; gece ve hafta sonu görevleri daha ağır sayılır).')+
+    `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="fill"${st.fill?' checked':''}> Eksik kalan görevi başka timden tamamla<small style="margin-left:4px">İzin veya kısıt yüzünden görev “en az kişi” sayısının altına düşerse, o saatte boşta olan en az yüklü personel eklenir.</small></label>`;
   $('#heads').innerHTML='<h3 style="margin-top:0">Başlıklar</h3>'+`<label class="f">1. satır<input data-s="t1" value="${esc(st.t1)}"><small>{AY} ve {YIL} seçili aya göre yazılır.</small></label><label class="f">2. satır<input data-s="t2" value="${esc(st.t2)}"></label><label class="f">Bu ayın ilk sıra numarası<input type="number" min="1" id="seq" value="${esc(S.seq[mk()]||1)}"><small>S.NO sütunu bu sayıdan başlar.</small></label>`;
   $('#signs').innerHTML=st.signs.map((g,i)=>`<div class="box" data-sg="${i}">${['label','name','rank','pos'].map((k,j)=>`<label class="f">${['Başlık','Ad soyad','Rütbe','Görevi'][j]}<input data-k="${k}" value="${esc(g[k])}"></label>`).join('')}</div>`).join('');
 }
@@ -569,7 +699,7 @@ function report(){
   const codes=S.codes.filter(c=>c.target||u[c.id]).map(c=>({c,t:c.target,p:u[c.id]||0}));
   const tT=codes.reduce((a,x)=>a+x.t,0),tOk=codes.reduce((a,x)=>a+Math.min(x.p,x.t),0);R.hedef=tT?tOk/tT:1;
   const teams=S.teams.filter(t=>tm[t.id]).map(t=>({t,...tm[t.id]}));
-  const people=S.people.map(p=>({p,...(pp[p.id]||{n:0,h:0,g:0,we:0,days:new Set()})}));
+  const MP=monthPeople(),people=MP.map(p=>({p,lv:Object.keys(leaveMap(p)).length,...(pp[p.id]||{n:0,h:0,g:0,we:0,days:new Set()})}));
   const routes=Object.entries(rt).sort((a,b)=>b[1]-a[1]);const unused=S.routes.filter(r=>!rt[r.name]);
   const F=[];
   if(R.err)F.push(['e',`${R.err} kural ihlali var (çakışan görev, izinli personel vb.). Günlük plan sekmesinin altındaki listeden düzeltin.`]);
@@ -580,7 +710,9 @@ function report(){
   const act=people.filter(x=>x.n);if(act.length>1){const mx=act.reduce((a,b)=>b.h>a.h?b:a),mn=act.reduce((a,b)=>b.h<a.h?b:a),fark=mx.h?(mx.h-mn.h)/mx.h:0;
     F.push([fark>.15?'w':'ok',`Görev saati en yüksek ${mx.p.name} (${nf(mx.h,1)} sa), en düşük ${mn.p.name} (${nf(mn.h,1)} sa); fark %${nf(fark*100)}${fark>.15?' — yük dengesiz dağılmış':' — dağılım dengeli'}.`]);
     const gx=act.reduce((a,b)=>b.g>a.g?b:a),gn=act.reduce((a,b)=>b.g<a.g?b:a);if(gx.g-gn.g>3)F.push(['w',`Gece görevi en çok ${gx.p.name} (${gx.g}), en az ${gn.p.name} (${gn.g}).`])}
-  const idle=S.people.filter(p=>!pp[p.id]);if(idle.length)F.push(['w',`Bu ay hiç görev almayan personel: ${idle.map(p=>p.name).join(', ')}.`]);
+  const idle=MP.filter(p=>!pp[p.id]);if(idle.length)F.push(['w',`Bu ay hiç görev almayan personel: ${idle.map(p=>p.name).join(', ')}.`]);
+  const lvi=MP.map(p=>{const c={};Object.values(leaveMap(p)).forEach(t=>c[t]=(c[t]||0)+1);return Object.keys(c).length?`${p.name} (${Object.entries(c).map(([t,n])=>ltn(t)+' '+n+' gün').join(', ')})`:''}).filter(Boolean);
+  if(lvi.length)F.push(['i','Bu ay izin / rapor: '+lvi.join('; ')+'.']);
   if(unused.length)F.push(['w',`${unused.length} güzergâh / sabit nokta bu ay hiç kullanılmadı: ${unused.slice(0,5).map(r=>r.name).join('; ')}${unused.length>5?'…':''}.`]);
   const empty=[];for(let d=1;d<=ndays();d++)if(!L.some(o=>o.d===d))empty.push(d);if(empty.length)F.push(['w',`Görev yazılmamış günler: ${empty.join(', ')}.`]);
   return {R,codes,teams,people,routes,unused,hr,wd,F};
@@ -591,7 +723,7 @@ function renderReport(){
   const pct=(a,b)=>b?Math.round(a/b*100):0;
   const T=(v,l)=>`<div class="tile"><b>${v}</b><span>${l}</span></div>`;
   let h=`<h2 style="margin-top:12px">${esc(AY[S.m])} ${S.y} trafik kontrol raporu</h2><div class="tiles">${T(nf(R.gorev),'görev (tim çıkışı)')}${T(nf(R.satir),'personel-görev')}${T(nf(R.adamSaat),'adam-saat')}${T('%'+pct(R.gece,R.gorev),`gece görevi (${R.gece})`)}${T('%'+Math.round(R.hedef*100),'K kodu hedef gerçekleşme')}${T(R.err,R.err?'kural ihlali':'kural ihlali yok')}</div>`;
-  h+=`<h3>Bulgular</h3><ul class="issues">${F.map(([l,t])=>`<li class="${l==='e'?'':l==='ok'?'ok':'w'}">${esc(t)}</li>`).join('')}</ul>`;
+  h+=`<h3>Bulgular</h3><ul class="issues">${F.map(([l,t])=>`<li class="${l==='e'?'':l==='ok'?'ok':l==='i'?'i':'w'}">${esc(t)}</li>`).join('')}</ul>`;
   const bar=(lb,w,v,cls='',mark=null,tip='')=>`<span class="lb" title="${esc(lb)}">${esc(lb)}</span><span class="tr" title="${esc(tip||v)}"><i class="${cls}" style="width:${Math.max(0,Math.min(100,w))}%"></i>${mark!=null?`<u style="left:${Math.min(100,mark)}%"></u>`:''}</span><span class="v">${v}</span>`;
   const cm=Math.max(1,...codes.map(x=>Math.max(x.t,x.p)));
   h+=`<div class="grid2" style="margin-top:8px"><div class="box"><h3 style="margin-top:0">K kodu: planlanan ve hedef</h3><div class="lg"><span><i style="background:var(--blue)"></i>hedefe uygun</span><span><i style="background:var(--amber)"></i>hedefin altında</span><span><i style="background:var(--red)"></i>%15+ üstünde</span><span><i style="background:var(--ink);width:2px"></i>hedef</span></div><div class="hb">${codes.map(x=>bar(codeLabel(x.c,S.codes),x.p/cm*100,`${x.p} / ${x.t}`,x.p<x.t?'lo':x.t&&x.p>x.t*1.15?'hi':'',x.t/cm*100,codeTxt(x.c))).join('')}</div></div>`;
@@ -599,7 +731,7 @@ function renderReport(){
   h+=`<div class="box"><h3 style="margin-top:0">Timler</h3><div class="lg"><span><i style="background:var(--amber)"></i>gündüz</span><span><i style="background:var(--night)"></i>gece</span></div><div class="hb">${teams.map(t=>`<span class="lb" title="${esc(t.t.name)}">${esc(tshort(t.t))} timi<small>${t.n-t.g} gündüz · ${t.g} gece</small></span><span class="tr" title="${t.n-t.g} gündüz, ${t.g} gece"><i class="d" style="width:${(t.n-t.g)/tmx*100}%"></i><i class="n" style="left:calc(${(t.n-t.g)/tmx*100}% + 2px);width:${t.g/tmx*100}%"></i></span><span class="v">${t.n} görev</span>`).join('')}</div>
     <h3>Kontrol şekli</h3><div class="hb">${bar('Sabit kontrol',pct(R.sabit,R.gorev),`${R.sabit} (%${pct(R.sabit,R.gorev)})`)}${bar('Seyir hâlinde',pct(R.seyir,R.gorev),`${R.seyir} (%${pct(R.seyir,R.gorev)})`)}${bar('Hafta sonu / tatil',pct(R.we,R.gorev),`${R.we} (%${pct(R.we,R.gorev)})`)}</div></div>`;
   const pmx=Math.max(1,...people.map(p=>p.h));
-  h+=`<div class="box"><h3 style="margin-top:0">Personel görev saati</h3><div class="hb">${people.map(x=>`<span class="lb" title="${esc(x.p.name)}">${esc(x.p.name)}<small>${x.n} görev · ${x.g} gece · ${x.we} h.sonu · ${x.days.size} gün</small></span><span class="tr"><i style="width:${x.h/pmx*100}%"></i></span><span class="v">${nf(x.h,1)} sa</span>`).join('')}</div></div>`;
+  h+=`<div class="box"><h3 style="margin-top:0">Personel görev saati</h3><div class="hb">${people.map(x=>`<span class="lb" title="${esc(x.p.name)}">${esc(x.p.name)}<small>${x.n} görev · ${x.g} gece · ${x.we} h.sonu · ${x.days.size} gün${x.lv?` · ${x.lv} gün izin`:''}</small></span><span class="tr"><i style="width:${x.h/pmx*100}%"></i></span><span class="v">${nf(x.h,1)} sa</span>`).join('')}</div></div>`;
   const wmx=Math.max(1,...wd),ord=[1,2,3,4,5,6,0];
   h+=`<div class="box"><h3 style="margin-top:0">Haftanın günlerine göre görev</h3><div class="hb">${ord.map(i=>bar(GNU[i],wd[i]/wmx*100,wd[i])).join('')}</div></div>`;
   const hmx=Math.max(1,...hr.map(x=>x[0]+x[1]));
@@ -619,7 +751,7 @@ function sheetReport(base,L,H,TT){
   put(r,0,fmtTitle(S.settings.t2).replace(/AYLIK TRAFİK KONTROL PLANI/,'')+'— AYLIK TRAFİK KONTROL RAPORU',TT);M.push({s:{r,c:0},e:{r,c:6}});r++;
   sec('GENEL ÖZET');head(['GÖSTERGE','DEĞER']);
   [['Görev (tim çıkışı)',R.gorev],['Personel-görev satırı',R.satir],['Toplam görev saati',+R.gorevSaat.toFixed(2)],['Adam-saat',+R.adamSaat.toFixed(2)],['Gündüz görevi',R.gunduz],['Gece görevi',R.gece],['Sabit kontrol',R.sabit],['Seyir hâlinde kontrol',R.seyir],['Hafta sonu / tatil görevi',R.we],['K kodu hedef gerçekleşme',R.hedef],['Kural ihlali',R.err],['Uyarı',R.warn]].forEach(([k,v])=>{put(r,0,k,L);put(r,1,v,k.includes('gerçekleşme')?P:base);r++});
-  sec('BULGULAR');F.forEach(([l,t])=>{put(r,0,(l==='e'?'İHLAL: ':l==='ok'?'': 'DİKKAT: ')+t,{...L,alignment:{...L.alignment,wrapText:true}});for(let c=1;c<7;c++)put(r,c,'',L);M.push({s:{r,c:0},e:{r,c:6}});r++});
+  sec('BULGULAR');F.forEach(([l,t])=>{put(r,0,(l==='e'?'İHLAL: ':l==='ok'?'':l==='i'?'BİLGİ: ':'DİKKAT: ')+t,{...L,alignment:{...L.alignment,wrapText:true}});for(let c=1;c<7;c++)put(r,c,'',L);M.push({s:{r,c:0},e:{r,c:6}});r++});
   sec('K KODU HEDEF GERÇEKLEŞME');head(['KOD','AÇIKLAMA','AYLIK HEDEF','PLANLANAN','FARK','GERÇEKLEŞME']);
   codes.forEach(x=>{row([codeLabel(x.c,S.codes),x.c.desc,x.t,x.p,x.p-x.t,'']);put(r-1,5,x.t?x.p/x.t:0,P)});
   sec('TİM BAZINDA');head(['TİM','GÖREV','GÜNDÜZ','GECE','GÖREV SAATİ']);teams.forEach(t=>row([t.t.name,t.n,t.n-t.g,t.g,+t.h.toFixed(2)]));
@@ -648,7 +780,7 @@ $('#mclr').onclick=e=>{const b=e.target;if(!ops().length)return toast('Bu ayda g
   const n=ops().length;delete b.dataset.sure;b.textContent='Ayı sıfırla';b.style.color='';mutate(()=>{S.plan[mk()]=[]});toast(n+' görev silindi. Ay boş (Geri al ile geri getirilebilir)')};
 $('#dgen').onclick=()=>{if(dayOps(S.day).length)return toast('Bu gün dolu. Yeniden oluşturmak için önce “Günü temizle”.');let n=0;mutate(()=>{n=genDay(S.day,usedCounts(),routeUse())});toast(n?n+' görev oluşturuldu':'Timlerde üye yok ya da herkes izinli')};
 $('#addop').onclick=()=>mutate(()=>{const L=dayOps(S.day),last=L[L.length-1];const s=last?Math.min(min(last.e)+15,1380):480;
-  const t=nightTeam(S.day);ops().push({id:uid(),d:S.day,team:t?t.id:'',s:hm(s),e:hm(Math.min(s+120,1439)),mode:'SABİT KONTROL',gg:'oto',route:'',mem:t?t.members.map(p=>({p,c:''})):[]})});
+  const t=nightTeam(S.day);ops().push({id:uid(),d:S.day,team:t?t.id:'',s:hm(s),e:hm(Math.min(s+120,1439)),mode:'SABİT KONTROL',gg:'oto',route:'',mem:tmem(t).filter(p=>!leaves(p).has(S.day)).map(p=>({p:p.id,c:''}))})});
 $('#dclr').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Emin misiniz?';b.style.color='var(--red)';setTimeout(()=>{delete b.dataset.sure;b.textContent='Günü temizle';b.style.color=''},3000);return}
   mutate(()=>{S.plan[mk()]=ops().filter(o=>o.d!==S.day)});toast('Gün temizlendi (Geri al ile geri getirilebilir)')};
 $('#dhol').onclick=()=>mutate(()=>{const k=mk();S.hol[k]??=[];const i=S.hol[k].indexOf(S.day);i<0?S.hol[k].push(S.day):S.hol[k].splice(i,1)});
@@ -660,7 +792,7 @@ $('#copygo').onclick=()=>{const ds=parseDays($('#copyto').value).filter(d=>d!==S
 $('#ops').addEventListener('change',e=>{const c=e.target.closest('[data-op]');if(!c)return;const o=byId(ops(),c.dataset.op),k=e.target.dataset.k,v=e.target.value;
   mutate(()=>{if(k==='mc'&&S.settings.sameCode)o.mem.forEach(m=>m.c=v);
     else if(k==='mp'||k==='mc'){const i=+e.target.closest('.mem').dataset.i;o.mem[i][k==='mp'?'p':'c']=v}
-    else if(k==='team'){const old=team(o.team),t=team(v);o.team=v;if(t&&(!o.mem.length||(old&&o.mem.every(m=>old.members.includes(m.p)))))o.mem=t.members.filter(p=>!leaves(byId(S.people,p)||{}).has(o.d)).map(p=>({p,c:''}))}
+    else if(k==='team'){const old=team(o.team),t=team(v);o.team=v;if(t&&(!o.mem.length||(old&&o.mem.every(m=>tmem(old).some(p=>p.id===m.p)))))o.mem=tmem(t).filter(p=>!leaves(p).has(o.d)).map(p=>({p:p.id,c:''}))}
     else o[k]=k==='route'?norm(v):v})});
 $('#ops').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const c=b.closest('[data-op]'),o=byId(ops(),c.dataset.op),a=b.dataset.act;
   mutate(()=>{if(a==='del')S.plan[mk()]=ops().filter(x=>x!==o);
@@ -673,7 +805,29 @@ const tableEdit=(sel,arr,after)=>{$(sel).addEventListener('change',e=>{const tr=
   mutate(()=>{if(e.target.type==='checkbox'&&!after)x[k]=e.target.checked;else if(after&&after(x,k,e.target)){}else x[k]=e.target.type==='number'?Math.max(0,+e.target.value||0):norm(e.target.value)})})};
 tableEdit('#ktable',()=>S.codes);
 tableEdit('#rtable',()=>S.routes,(x,k,t)=>{if(k==='name'){const old=x.name,nw=norm(t.value);for(const m in S.plan)S.plan[m].forEach(o=>{if(o.route===old)o.route=nw});x.name=nw;return true}});
-tableEdit('#ptable',()=>S.people,(x,k,t)=>{if(k==='leave'){x.leave??={};x.leave[mk()]=t.value;return true}});
+tableEdit('#ptable',()=>S.people);
+// personel seçenekleri paneli
+function setPas(p,off){let n=0;if(off){const k=mk();for(const m in S.plan)if(m>=k)n+=S.plan[m].filter(o=>o.mem.some(x=>x.p===p.id)).length}
+  mutate(()=>{const q=byId(S.people,p.id);if(off)q.off=mk();else delete q.off;renderPeople.open?.delete(p.id)});
+  toast(off?`${p.name} pasife alındı.${n?` Bu aydan sonraki ${n} görevde adı var; kural listesinde uyarı olarak görünür.`:' Yeni planlara girmez.'}`:`${p.name} yeniden aktif`)}
+function delPerson(p,b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Emin misiniz?';b.style.color='var(--red)';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Sil';b.style.color=''}},3000);return}
+  mutate(()=>{S.people=S.people.filter(x=>x.id!==p.id);S.teams.forEach(t=>t.members=t.members.filter(id=>id!==p.id))});toast('Personel silindi (Geri al ile dönebilirsiniz)')}
+$('#ptable').addEventListener('click',e=>{
+  const o=e.target.closest('[data-opn]');if(o){const s=renderPeople.open||(renderPeople.open=new Set()),id=o.dataset.opn;s.has(id)?s.delete(id):s.add(id);renderPeople();return}
+  const b=e.target.closest('button'),r=e.target.closest('tr[data-pid]');if(!b||!r)return;const p=byId(S.people,r.dataset.pid);if(!p)return;
+  if(b.hasAttribute('data-ladd'))mutate(()=>{(p.lv??=[]).push({id:uid(),t:'yillik',a:iso(S.y,S.m,S.day),b:iso(S.y,S.m,S.day)})});
+  else if(b.dataset.lrm)mutate(()=>{p.lv=(p.lv||[]).filter(x=>x.id!==b.dataset.lrm)});
+  else if(b.hasAttribute('data-pas'))setPas(p,true);
+  else if(b.hasAttribute('data-pdel'))delPerson(p,b)});
+$('#ptable').addEventListener('change',e=>{const r=e.target.closest('tr.pdet');if(!r)return;const p=byId(S.people,r.dataset.pid),t=e.target,k=mk();if(!p)return;
+  mutate(()=>{const l=(p.lim??={});
+    if(t.dataset.l)l[t.dataset.l]=t.type==='checkbox'?t.checked:Math.max(0,+t.value||0);
+    else if(t.dataset.wd!=null){const w=+t.dataset.wd;l.wd=(l.wd||[]).filter(x=>x!==w);if(t.checked)l.wd.push(w)}
+    else if(t.dataset.v){const x=(p.lv||[]).find(x=>x.id===t.closest('[data-lid]').dataset.lid);if(!x)return;x[t.dataset.v]=t.value;if(x.a&&(!x.b||x.b<x.a))x.b=x.a}
+    else if(t.hasAttribute('data-tx')){p.tx??={};if(t.value)p.tx[k]=t.value;else delete p.tx[k]}})});
+$('#ppas').addEventListener('click',e=>{const b=e.target.closest('button'),r=e.target.closest('tr[data-pid]');if(!b||!r)return;const p=byId(S.people,r.dataset.pid);if(!p)return;
+  if(b.hasAttribute('data-pon'))setPas(p,false);else if(b.hasAttribute('data-pdel'))delPerson(p,b)});
+$('#ppas').addEventListener('toggle',e=>{renderPeople.pasOpen=e.target.open},true);
 tableEdit('#ttable',()=>S.teams,(x,k,t)=>{if(k==='mem'){x.members=x.members.filter(p=>p!==t.value);if(t.checked)x.members.push(t.value);return true}
   if(k==='rot'){S.rotation.order=S.rotation.order.filter(i=>i!==x.id);if(t.checked)S.rotation.order.push(x.id);return true}});
 const delBtn=(sel,arr,label,onDel)=>$(sel).addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)return;const b=e.target;
@@ -681,11 +835,10 @@ const delBtn=(sel,arr,label,onDel)=>$(sel).addEventListener('click',e=>{const id
   mutate(()=>{arr(arr().filter(x=>x.id!==id));onDel&&onDel(id)});toast(label+' silindi')});
 delBtn('#ktable',v=>v?S.codes=v:S.codes,'Kod',id=>{for(const m in S.plan)S.plan[m].forEach(o=>o.mem.forEach(x=>{if(x.c===id)x.c=''}))});
 delBtn('#rtable',v=>v?S.routes=v:S.routes,'Güzergâh');
-delBtn('#ptable',v=>v?S.people=v:S.people,'Personel',id=>{S.teams.forEach(t=>t.members=t.members.filter(p=>p!==id))});
 delBtn('#ttable',v=>v?S.teams=v:S.teams,'Tim',id=>{S.rotation.order=S.rotation.order.filter(x=>x!==id)});
 $('#addk').onclick=()=>mutate(()=>S.codes.push({id:uid(),code:'K-',desc:'YENİ DENETİM',target:0,day:true,night:true,we:true,mode:'her'}));
 $('#addr').onclick=()=>mutate(()=>S.routes.push({id:uid(),name:'YENİ NOKTA',type:'sabit'}));
-$('#addp').onclick=()=>mutate(()=>S.people.push({id:uid(),name:'Yeni personel',rank:'',phone:'',leave:{}}));
+$('#addp').onclick=()=>mutate(()=>S.people.push({id:uid(),name:'Yeni personel',rank:'',phone:'',lv:[],lim:{},tx:{}}));
 $('#addt').onclick=()=>mutate(()=>S.teams.push({id:uid(),name:'YENİ.J.TRF.TİMİ',members:[]}));
 $('#rot').addEventListener('click',e=>{const id=e.target.dataset.up;if(!id)return;mutate(()=>{const o=S.rotation.order,i=o.indexOf(id);if(i>0)[o[i-1],o[i]]=[o[i],o[i-1]]})});
 $('#rot').addEventListener('change',e=>{if(e.target.id==='anchor')mutate(()=>S.rotation.anchor=e.target.value)});
@@ -743,7 +896,7 @@ function applyImport(x){
     let rn=b.route;if(rn){const r=RT[key(rn)];if(r)rn=r.name;else{const nr={id:uid(),name:rn,type:rn.split('-').length>3?'seyir':'sabit'};S.routes.push(nr);RT[key(rn)]=nr;nR++}}
     const o={id:uid(),d:b.d,team:t?t.id:'',s:b.s,e:b.e,mode:up(b.mode).includes('SEY')?'SEYİR H.KONTROL':'SABİT KONTROL',gg:'oto',route:rn,mem:[]};
     const auto=gg(o),given=b.gg.includes('GECE')?'GECE':b.gg.includes('GÜND')?'GÜNDÜZ':'';if(given&&given!==auto)o.gg=given;
-    for(const mm of b.mem){let p=P[key(mm.name)];if(!p){p={id:uid(),name:mm.name,rank:mm.rank,phone:mm.phone,leave:{}};S.people.push(p);P[key(mm.name)]=p;nP++}else{if(mm.rank)p.rank=mm.rank;if(mm.phone)p.phone=mm.phone}
+    for(const mm of b.mem){let p=P[key(mm.name)];if(!p){p={id:uid(),name:mm.name,rank:mm.rank,phone:mm.phone,lv:[],lim:{},tx:{}};S.people.push(p);P[key(mm.name)]=p;nP++}else{if(mm.rank)p.rank=mm.rank;if(mm.phone)p.phone=mm.phone}
       let c=null;if(mm.code){const pc=parseCode(mm.code);c=C[key(pc.code+' '+pc.desc)];if(!c){c={id:uid(),code:pc.code,desc:pc.desc,target:0,day:true,night:true,we:true,mode:'her'};S.codes.push(c);C[key(pc.code+' '+pc.desc)]=c;nC++}}
       o.mem.push({p:p.id,c:c?c.id:''})}
     plan.push(o)}
@@ -790,7 +943,7 @@ function sheetPeopleGrid(base,H,TT){
   const n=ndays(),{a}=peopleAgg(),ws={},M=[],last=n+3;
   const put=(r,c,v,s)=>{ws[XLSX.utils.encode_cell({r,c})]={v:v??'',t:typeof v==='number'?'n':'s',s}};
   const day={...base,fill:{fgColor:{rgb:'FFD966'}}},night={...base,font:{name:'Arial',sz:9,color:{rgb:'FFFFFF'},bold:true},fill:{fgColor:{rgb:'2B2F6B'}}};
-  const lv={...base,font:{name:'Arial',sz:9,color:{rgb:'00703C'},bold:true},fill:{fgColor:{rgb:'D9F2E3'}}},weH={...H,fill:{fgColor:{rgb:'C9D7F2'}}},holH={...H,fill:{fgColor:{rgb:'F8CBAD'}}};
+  const lvS=t=>({...base,font:{name:'Arial',sz:9,bold:true,color:{rgb:lt0(t)[2].slice(1).toUpperCase()}},fill:{fgColor:{rgb:'F2F2F2'}}}),weH={...H,fill:{fgColor:{rgb:'C9D7F2'}}},holH={...H,fill:{fgColor:{rgb:'F8CBAD'}}};
   const nm={...base,alignment:{...base.alignment,horizontal:'left'}},tot={...base,font:{name:'Arial',sz:9,bold:true}};
   let r=0;
   const block=(title,pick,fmt)=>{
@@ -798,13 +951,13 @@ function sheetPeopleGrid(base,H,TT){
     put(r,0,'ADI SOYADI',H);put(r,1,'RÜTBESİ',H);
     for(let d=1;d<=n;d++)put(r,d+1,d+'\n'+GN[wday(d)],isHol(d)?holH:isWe(d)?weH:H);
     put(r,n+2,'GÖREV',H);put(r,n+3,'SAAT',H);r++;
-    for(const p of S.people){const L=leaves(p),x=a[p.id]||{};let tg=0,th=0;put(r,0,p.name,nm);put(r,1,p.rank,base);
-      for(let d=1;d<=n;d++){const v=x[d];if(v){tg+=v[0];th+=v[1];put(r,d+1,fmt(pick(v)),v[2]>=v[0]/2?night:day)}else put(r,d+1,L.has(d)?'İZ':'',L.has(d)?lv:base)}
+    for(const p of monthPeople()){const lm=leaveMap(p),x=a[p.id]||{};let tg=0,th=0;put(r,0,p.name,nm);put(r,1,p.rank,base);
+      for(let d=1;d<=n;d++){const v=x[d],t=lm[d];if(v){tg+=v[0];th+=v[1];put(r,d+1,fmt(pick(v)),v[2]>=v[0]/2?night:day)}else put(r,d+1,t?up(lt0(t)[1]):'',t?lvS(t):base)}
       put(r,n+2,tg,tot);put(r,n+3,+th.toFixed(2),tot);r++}
     r++};
   block(fmtTitle(S.settings.t2).replace(/AYLIK TRAFİK KONTROL PLANI/,'')+'— PERSONEL GÜNLÜK GÖREV SAYISI',v=>v[0],v=>v);
   block('PERSONEL GÜNLÜK GÖREV SAATİ',v=>v[1],v=>+v.toFixed(2));
-  put(r,0,'Sarı: gündüz ağırlıklı gün · Lacivert: gece ağırlıklı gün · İZ: izinli',{font:{name:'Arial',sz:9,italic:true}});
+  put(r,0,'Sarı: gündüz ağırlıklı gün · Lacivert: gece ağırlıklı gün · '+Object.values(LT).map(x=>up(x[1])+': '+x[0].toLocaleLowerCase('tr')).join(' · '),{font:{name:'Arial',sz:9,italic:true}});
   ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r,c:last}});ws['!merges']=M;
   ws['!cols']=[{wch:22},{wch:18},...Array(n).fill({wch:5}),{wch:8},{wch:8}];
   return ws}
@@ -820,7 +973,7 @@ function sheetCodeDist(base,L,H,TT){
   put(1,0,'ADI SOYADI',H);put(1,1,'RÜTBESİ',H);used.forEach((c,i)=>put(1,i+2,codeLabel(c,used),H));put(1,last,'TOPLAM',H);
   put(2,0,'Açıklama',HV);put(2,1,'',HV);used.forEach((c,i)=>put(2,i+2,c.desc,{...HV,font:{name:'Arial',sz:7}}));put(2,last,'',HV);
   let r=3;
-  for(const p of S.people){const x=cnt[p.id]||{};put(r,0,p.name,L);put(r,1,p.rank,base);let t=0;used.forEach((c,i)=>{const v=x[c.id]||0;t+=v;put(r,i+2,v||'',base)});put(r,last,t,tot);r++}
+  for(const p of monthPeople()){const x=cnt[p.id]||{};put(r,0,p.name,L);put(r,1,p.rank,base);let t=0;used.forEach((c,i)=>{const v=x[c.id]||0;t+=v;put(r,i+2,v||'',base)});put(r,last,t,tot);r++}
   put(r,0,'TOPLAM',tot);put(r,1,'',tot);let g=0;used.forEach((c,i)=>{g+=u[c.id]||0;put(r,i+2,u[c.id]||0,tot)});put(r,last,g,tot);r++;
   put(r,0,'AYLIK HEDEF',tot);put(r,1,'',tot);let h=0;used.forEach((c,i)=>{h+=c.target;put(r,i+2,c.target,tot)});put(r,last,h,tot);r++;
   put(r,0,'FARK',tot);put(r,1,'',tot);used.forEach((c,i)=>{const f=(u[c.id]||0)-c.target;put(r,i+2,f,{...tot,font:{name:'Arial',sz:9,bold:true,color:{rgb:f<0?'C00000':'000000'}}})});put(r,last,g-h,tot);
@@ -871,8 +1024,8 @@ $('#xlsx3').onclick=()=>$('#xlsx').click();
 async function backup(){const d=new Date(),ts=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   if(await saveFile(`trafik_plani_yedek_${ts}.json`,JSON.stringify(S),'application/json')){S.lastBackup=Date.now();save();render();toast('Yedek kaydedildi. Dosyayı güvenli bir yerde saklayın.')}}
 $('#bak').onclick=backup;
-$('#banner').addEventListener('click',e=>{if(e.target.closest('.bakb'))backup()});
-$('#load').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.v!==2)throw 0;mutate(()=>{S=d})}catch(err){toast('Geçerli bir yedek dosyası değil')}};
+$('#banner').addEventListener('click',e=>{if(e.target.closest('.bakb'))backup();else if(e.target.closest('.cpm'))copyPrev();else if(e.target.closest('.genb'))genMonth()});
+$('#load').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.v!==2)throw 0;mutate(()=>{S=migrate(d)})}catch(err){toast('Geçerli bir yedek dosyası değil')}};
 $('#reset').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tüm veriler silinsin mi? Tekrar tıklayın';b.style.color='var(--red)';return}mutate(()=>{S=seed()});b.textContent='Her şeyi sıfırla';b.style.color='';delete b.dataset.sure;toast('Sıfırlandı (Geri al ile dönebilirsiniz)')};
 
 // Sitede şifreli hazır plan (plan.enc) varsa, şifreyle açılabilsin
