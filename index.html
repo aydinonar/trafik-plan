@@ -158,6 +158,18 @@ button.on{border-color:var(--ink)}
 .issues li.i{border-color:var(--blue)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92vw;z-index:9}
 #toast.on{opacity:1}
+/* kural sayacı ve Excel onayı */
+.issb{min-height:36px;border-radius:999px;font-size:14px;padding:0 14px;border-width:1.5px;justify-self:start}
+.issb.e{background:var(--red);border-color:var(--red);color:#fff}
+.issb.w{background:color-mix(in srgb,var(--amber) 22%,var(--bg));border-color:var(--amber)}
+.issb.ok{color:var(--green);border-color:color-mix(in srgb,var(--green) 50%,transparent)}
+dialog{border:1.5px solid var(--line);border-radius:14px;padding:20px;width:min(580px,92vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog .issues{max-height:40vh;overflow:auto}
+/* kişiye özel program */
+.pptext{width:100%;min-height:340px;font:15px/1.5 Figtree,system-ui,sans-serif;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);resize:vertical}
+a.btn{text-decoration:none}
+.pg .nm[data-pp]{cursor:pointer}.pg .nm[data-pp]:hover{text-decoration:underline}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(max-width:700px){
   .band{padding-left:12px;padding-right:12px}
@@ -201,6 +213,7 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
   <div class="top">
     <h1>Aylık Trafik Kontrol Planı<small id="sub"></small></h1>
     <div class="mon"><button class="icon" id="prev" aria-label="Önceki ay">‹</button><span id="mname"></span><button class="icon" id="next" aria-label="Sonraki ay">›</button></div>
+    <button class="issb" id="issb" title="Ayın kural kontrolüne git"></button>
     <div class="acts">
       <button id="undo" title="Ctrl+Z">Geri al</button>
       <label class="btn">Excel'den içe aktar<input type="file" id="imp" accept=".xlsx,.xls" hidden></label>
@@ -250,6 +263,10 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
     <p class="note">Hücrede o gün kaç göreve çıktığı ve toplam saati yazar. Tıklayınca o güne gidersiniz. <span id="lvleg"></span></p>
     <h2>Kişi başına K kodu dağılımı</h2>
     <div class="scroll"><table class="form" id="pk"></table></div>
+    <h2 id="pph">Kişiye özel program</h2>
+    <p class="note" style="margin:0 0 10px">Seçilen personelin bu ayki görevleri, WhatsApp’a yapıştırılacak metin olarak hazırlanır. Yukarıdaki çizelgede bir isme tıklayarak da seçebilirsiniz.</p>
+    <div class="acts" style="margin-bottom:10px"><select id="ppsel" aria-label="Personel"></select><button class="pri" id="ppcopy">Metni kopyala</button><a class="btn grn" id="ppwa" target="_blank" rel="noopener">WhatsApp’ta gönder</a></div>
+    <textarea id="pptext" class="pptext" readonly aria-label="Program metni"></textarea>
   </section>
 
   <section class="view" id="v-kod">
@@ -293,6 +310,8 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
 </div></main>
 <datalist id="routes"></datalist>
 <div id="toast" role="status"></div>
+<dialog id="xdlg" aria-labelledby="xdh"><h2 id="xdh" style="margin-top:0">Planda kural ihlali var</h2><p id="xdmsg" style="margin-top:0"></p><ul class="issues" id="xdlist"></ul>
+  <div class="acts" style="margin-top:16px;justify-content:flex-end"><button class="pri" id="xdfix">Önce düzelteyim</button><button id="xdgo">Yine de Excel’e aktar</button></div></dialog>
 
 <script>
 /* xlsx-js-style 1.2.0-beta @ 2022-04-05T01:40:48.447Z */
@@ -544,6 +563,9 @@ function render(){
   $('#routes').innerHTML=S.routes.map(r=>`<option value="${esc(r.name)}">`).join('');
   S.day=Math.min(Math.max(1,S.day||1),ndays());
   const iss=check();
+  {const E=iss.filter(i=>i.lvl==='e').length,W=iss.length-E,b=$('#issb');
+    b.className='issb '+(E?'e':W?'w':'ok');
+    b.textContent=E?`⚠ ${E} kural ihlali${W?` · ${W} uyarı`:''}`:W?`${W} uyarı`:'✓ Kurallar sağlanıyor';}
   const bd=S.lastBackup?Math.floor((Date.now()-S.lastBackup)/864e5):null;
   const encB=ENC&&S.encLoaded!==ENC.id?`<div class="banner" style="border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--bg))"><div><b>Hazır plan: ${esc(ENC.name)}</b><br>Size verilen şifreyi girip planı açın.</div><form class="encf acts"><input type="password" class="encp" placeholder="Şifre" autocomplete="off" autocapitalize="off" spellcheck="false" style="min-height:44px;width:180px"><button class="grn">Planı aç</button></form></div>`:'';
   $('#banner').innerHTML=encB+(!storeOk?`<div class="banner" style="border-color:var(--red)"><div><b>Bu görünümde veriler kaydedilemiyor.</b> Sayfayı kapatınca yaptığınız değişiklikler kaybolur. Çıkmadan önce yedek alın.</div><button class="bakb">Yedek indir</button></div>`:'')+
@@ -609,16 +631,39 @@ function renderPeopleGrid(){
   const agg={};for(const o of ops())for(const m of o.mem){const a=(agg[m.p]??={});(a[o.d]??=[0,0,0]);a[o.d][0]++;a[o.d][1]+=durH(o);if(gg(o)==='GECE')a[o.d][2]++}
   const MP=monthPeople();
   for(const p of MP){const lm=leaveMap(p),a=agg[p.id]||{};let tg=0,th=0;
-    h+=`<tr><th class="nm">${esc(p.name)}<small>${esc(p.rank)}${p.off?' · pasif':''}</small></th>`;
+    h+=`<tr><th class="nm" data-pp="${p.id}" title="Kişiye özel programını göster">${esc(p.name)}<small>${esc(p.rank)}${p.off?' · pasif':''}</small></th>`;
     for(let d=1;d<=n;d++){const x=a[d],t=lm[d];if(x){tg+=x[0];th+=x[1];const al=Math.min(1,.25+x[1]/10),col=x[2]>=x[0]/2?'43,47,107':'255,180,0';h+=`<td class="c" data-go="${d}" style="background:rgba(${col},${al.toFixed(2)});color:${x[2]>=x[0]/2&&al>.5?'#fff':'inherit'}" title="${x[0]} görev, ${x[1]} saat${t?' · '+esc(ltn(t)):''}">${x[0]}<small>${+x[1].toFixed(1)}s</small></td>`}
       else h+=t?`<td class="c lv" data-go="${d}" style="color:${lt0(t)[2]};background:color-mix(in srgb,${lt0(t)[2]} 15%,transparent)" title="${esc(ltn(t))}">${lt0(t)[1]}</td>`:`<td class="c" data-go="${d}"></td>`}
     h+=`<td><b>${tg}</b></td><td>${+th.toFixed(1)}</td></tr>`}
   $('#pg').innerHTML=MP.length?h+'</tbody>':'<tr><td style="padding:20px">Personel yok.</td></tr>';
   $('#lvleg').innerHTML=Object.values(LT).map(([nm,sh,c])=>`<span class="lvt" style="--c:${c}">${sh}</span> ${nm}`).join(' · ');
+  renderPersonProg(MP);
   const cnt={};for(const o of ops())for(const m of o.mem){(cnt[m.p]??={})[m.c]=(cnt[m.p][m.c]||0)+1}
   const used=S.codes.filter(c=>ops().some(o=>o.mem.some(m=>m.c===c.id)));
   $('#pk').innerHTML=`<tr><th>Personel</th>${used.map(c=>`<th class="n" title="${esc(codeTxt(c))}" style="white-space:normal;min-width:70px">${esc(codeLabel(c,used))}</th>`).join('')}<th class="n">Toplam</th></tr>`+MP.map(p=>{const r=cnt[p.id]||{};return `<tr><td>${esc(p.name)}</td>${used.map(c=>`<td class="n">${r[c.id]||''}</td>`).join('')}<td class="n"><b>${Object.values(r).reduce((a,b)=>a+b,0)}</b></td></tr>`}).join('');
 }
+/* ---------- kişiye özel program ---------- */
+let ppSel='';
+function personProgText(p){
+  const dd=d=>String(d).padStart(2,'0')+'.'+String(S.m+1).padStart(2,'0');
+  const perm=new Set(S.teams.filter(t=>t.members.includes(p.id)).map(t=>t.id));
+  let n=0,h=0,g=0;const L=[];
+  for(let d=1;d<=ndays();d++){const D=dayOps(d).filter(o=>o.mem.some(m=>m.p===p.id));if(!D.length)continue;
+    L.push(`*${dd(d)} ${GNU[wday(d)]}*${isHol(d)?' (tatil)':''}`);
+    for(const o of D){const m=o.mem.find(m=>m.p===p.id),c=byId(S.codes,m.c),t=team(o.team),ng=gg(o)==='GECE';n++;h+=durH(o);if(ng)g++;
+      L.push(`• ${tdot(o.s)}–${tdot(o.e)}${ng?' (gece)':''} · ${up(o.mode).startsWith('SEY')?'Seyir':'Sabit'} · ${String(o.route||'güzergâh yazılmamış').replace(/^ŞARKÖY-\s*/,'')}${c?' · '+c.code:''}${t&&!perm.has(t.id)?' · '+tshort(t)+' timi':''}`)}
+    L.push('')}
+  const lg={};Object.entries(leaveMap(p)).forEach(([d,t])=>(lg[t]??=[]).push(+d));
+  const lv=Object.entries(lg).map(([t,ds])=>`${rng(ds.sort((a,b)=>a-b))} ${AY[S.m]} ${ltn(t).toLocaleLowerCase('tr')}`);
+  return [`*${up(AY[S.m])} ${S.y} TRAFİK KONTROL GÖREV PROGRAMI*`,`${p.name}${p.rank?' – '+p.rank:''}`,n?`${n} görev · ${nf(h,1)} saat${g?` · ${g} gece`:''}`:'Bu ay görev yok.','',...L,...(lv.length?['İzin / rapor: '+lv.join('; ')]:[])].join('\n').trim()}
+const waNum=ph=>{let d=String(ph||'').replace(/\D/g,'');if(d.length===11&&d[0]==='0')d='9'+d;else if(d.length===10&&d[0]==='5')d='90'+d;return /^905\d{9}$/.test(d)?d:''};
+function renderPersonProg(MP){
+  if(!MP.some(p=>p.id===ppSel))ppSel=MP[0]?MP[0].id:'';
+  $('#ppsel').innerHTML=MP.map(p=>`<option value="${p.id}"${p.id===ppSel?' selected':''}>${esc(p.name)}</option>`).join('')||'<option>Personel yok</option>';
+  const p=byId(S.people,ppSel),t=p?personProgText(p):'',num=p?waNum(p.phone):'',a=$('#ppwa');
+  $('#pptext').value=t;$('#ppcopy').disabled=!p;
+  if(p){a.href=`https://wa.me/${num}?text=${encodeURIComponent(t)}`;a.textContent=num?'WhatsApp’ta gönder':'WhatsApp’ta paylaş';
+    a.title=num?`${p.name} kişisine gönder (${p.phone})`:'Telefon numarası kayıtlı değil; WhatsApp’ta kişiyi siz seçersiniz'}else a.removeAttribute('href')}
 function renderCodes(){
   const u=usedCounts();
   $('#ktable').innerHTML='<tr><th>Kod</th><th>Açıklama (Excel’e aynen yazılır)</th><th>Gündüz</th><th>Gece</th><th>H.sonu</th><th>Kontrol şekli</th><th class="n">Aylık hedef</th><th class="n">Planlanan</th><th>Durum</th><th></th></tr>'+
@@ -980,7 +1025,19 @@ function sheetCodeDist(base,L,H,TT){
   ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r,c:last}});ws['!merges']=M;
   ws['!cols']=[{wch:22},{wch:18},...used.map(()=>({wch:13})),{wch:9}];ws['!rows']=[{hpt:22},{hpt:30},{hpt:110}];
   return ws}
+// Excel'den önce kural kontrolü: ihlal varsa sor
 $('#xlsx').onclick=()=>{
+  if(!ops().length)return toast('Bu ay için görev yok');
+  const E=check().filter(i=>i.lvl==='e');if(!E.length)return exportXlsx();
+  const dl=$('#xdlg');
+  $('#xdmsg').innerHTML=`<b>${E.length} kural ihlali</b> bulundu. Bu hâliyle çıkan plan imzaya gitmeden önce düzeltilmeli. Tarihe tıklayınca o güne gidersiniz.`;
+  $('#xdlist').innerHTML=E.slice(0,12).map(i=>`<li>${i.d?`<a href="#" data-go="${i.d}">${i.d} ${AY[S.m]}</a> · `:''}${esc(i.msg)}</li>`).join('')+(E.length>12?`<li class="w">ve ${E.length-12} ihlal daha</li>`:'');
+  if(dl.showModal)dl.showModal();else if(confirm(`${E.length} kural ihlali var. Yine de Excel'e aktarılsın mı?`))exportXlsx()};
+$('#xdgo').onclick=()=>{$('#xdlg').close();exportXlsx()};
+$('#xdfix').onclick=()=>{$('#xdlg').close();showTab('gun');$('#issues').scrollIntoView({behavior:'smooth',block:'start'})};
+$('#xdlg').addEventListener('click',e=>{if(e.target.closest('[data-go]'))$('#xdlg').close()});
+$('#issb').onclick=()=>{showTab('gun');$('#issues').previousElementSibling.scrollIntoView({behavior:'smooth',block:'start'})};
+function exportXlsx(){
   if(!window.XLSX)return toast('Excel kütüphanesi yüklenemedi');
   const rows=docRows();if(!rows.length)return toast('Bu ay için görev yok');
   const b={style:'thin',color:{rgb:'000000'}},BR={top:b,bottom:b,left:b,right:b};
@@ -1018,8 +1075,13 @@ $('#xlsx').onclick=()=>{
   const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
   saveFile(`${up(AY[S.m])} ${S.y} AYI TRAFİK KONTROL PLANI.xlsx`,out,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   toast(iss.some(i=>i.lvl==='e')?'Excel oluşturuldu. Dikkat: planda kural ihlalleri var (Uyarılar sayfası)':'Excel oluşturuldu');
-};
+}
 $('#xlsx2').onclick=()=>$('#xlsx').click();
+$('#ppsel').onchange=e=>{ppSel=e.target.value;renderPersonProg(monthPeople())};
+$('#pg').addEventListener('click',e=>{const th=e.target.closest('[data-pp]');if(!th)return;ppSel=th.dataset.pp;renderPersonProg(monthPeople());$('#pph').scrollIntoView({behavior:'smooth',block:'start'})});
+$('#ppcopy').onclick=async()=>{const t=$('#pptext').value;if(!t)return;
+  try{await navigator.clipboard.writeText(t)}catch(err){const x=$('#pptext');x.focus();x.select();document.execCommand('copy')}
+  toast('Program kopyalandı. WhatsApp’a yapıştırabilirsiniz.')};
 $('#xlsx3').onclick=()=>$('#xlsx').click();
 async function backup(){const d=new Date(),ts=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   if(await saveFile(`trafik_plani_yedek_${ts}.json`,JSON.stringify(S),'application/json')){S.lastBackup=Date.now();save();render();toast('Yedek kaydedildi. Dosyayı güvenli bir yerde saklayın.')}}
