@@ -264,8 +264,8 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
     <h2>Kişi başına K kodu dağılımı</h2>
     <div class="scroll"><table class="form" id="pk"></table></div>
     <h2 id="pph">Kişiye özel program</h2>
-    <p class="note" style="margin:0 0 10px">Seçilen personelin bu ayki görevleri, WhatsApp’a yapıştırılacak metin olarak hazırlanır. Yukarıdaki çizelgede bir isme tıklayarak da seçebilirsiniz.</p>
-    <div class="acts" style="margin-bottom:10px"><select id="ppsel" aria-label="Personel"></select><button class="pri" id="ppcopy">Metni kopyala</button><a class="btn grn" id="ppwa" target="_blank" rel="noopener">WhatsApp’ta gönder</a></div>
+    <p class="note" style="margin:0 0 10px">Seçilen personelin bu ayki görevleri Excel dosyası ya da WhatsApp metni olarak hazırlanır. Yukarıdaki çizelgede bir isme tıklayarak da seçebilirsiniz. Telefonda <b>Excel olarak gönder</b> paylaşım menüsünü açar, oradan WhatsApp’ı seçin; bilgisayarda dosya iner, WhatsApp’ta ataç ile eklersiniz.</p>
+    <div class="acts" style="margin-bottom:10px"><select id="ppsel" aria-label="Personel"></select><button class="grn" id="ppxlsx">Excel olarak gönder</button><button id="ppcopy">Metni kopyala</button><a class="btn" id="ppwa" target="_blank" rel="noopener">Metni WhatsApp’ta gönder</a></div>
     <textarea id="pptext" class="pptext" readonly aria-label="Program metni"></textarea>
   </section>
 
@@ -661,8 +661,8 @@ function renderPersonProg(MP){
   if(!MP.some(p=>p.id===ppSel))ppSel=MP[0]?MP[0].id:'';
   $('#ppsel').innerHTML=MP.map(p=>`<option value="${p.id}"${p.id===ppSel?' selected':''}>${esc(p.name)}</option>`).join('')||'<option>Personel yok</option>';
   const p=byId(S.people,ppSel),t=p?personProgText(p):'',num=p?waNum(p.phone):'',a=$('#ppwa');
-  $('#pptext').value=t;$('#ppcopy').disabled=!p;
-  if(p){a.href=`https://wa.me/${num}?text=${encodeURIComponent(t)}`;a.textContent=num?'WhatsApp’ta gönder':'WhatsApp’ta paylaş';
+  $('#pptext').value=t;$('#ppcopy').disabled=$('#ppxlsx').disabled=!p;
+  if(p){a.href=`https://wa.me/${num}?text=${encodeURIComponent(t)}`;a.textContent=num?'Metni WhatsApp’ta gönder':'Metni WhatsApp’ta paylaş';
     a.title=num?`${p.name} kişisine gönder (${p.phone})`:'Telefon numarası kayıtlı değil; WhatsApp’ta kişiyi siz seçersiniz'}else a.removeAttribute('href')}
 function renderCodes(){
   const u=usedCounts();
@@ -1079,6 +1079,47 @@ function exportXlsx(){
 $('#xlsx2').onclick=()=>$('#xlsx').click();
 $('#ppsel').onchange=e=>{ppSel=e.target.value;renderPersonProg(monthPeople())};
 $('#pg').addEventListener('click',e=>{const th=e.target.closest('[data-pp]');if(!th)return;ppSel=th.dataset.pp;renderPersonProg(monthPeople());$('#pph').scrollIntoView({behavior:'smooth',block:'start'})});
+// kişiye özel program: Excel dosyası
+function personXlsx(p){
+  const b={style:'thin',color:{rgb:'000000'}},BR={top:b,bottom:b,left:b,right:b};
+  const base={font:{name:'Arial',sz:10},alignment:{horizontal:'center',vertical:'center',wrapText:true},border:BR};
+  const L={...base,alignment:{...base.alignment,horizontal:'left'}},H={...base,font:{name:'Arial',sz:10,bold:true},fill:{fgColor:{rgb:'D9D9D9'}}};
+  const TT={font:{name:'Arial',sz:13,bold:true},alignment:{horizontal:'center',vertical:'center',wrapText:true}},SB={font:{name:'Arial',sz:10,bold:true},alignment:{horizontal:'center',vertical:'center',wrapText:true}};
+  const tint=(s,rgb)=>rgb?{...s,fill:{fgColor:{rgb}}}:s;
+  const ws={},M=[],C=9;
+  const put=(r,c,v,s,z)=>{const x={v:v??'',t:typeof v==='number'?'n':'s',s};if(z){x.z=z;x.s={...s,numFmt:z}}ws[XLSX.utils.encode_cell({r,c})]=x};
+  const serial=d=>Math.round((Date.UTC(S.y,S.m,d)-Date.UTC(1899,11,30))/864e5);
+  const perm=new Set(S.teams.filter(t=>t.members.includes(p.id)).map(t=>t.id));
+  const rows=[];for(let d=1;d<=ndays();d++)for(const o of dayOps(d))if(o.mem.some(m=>m.p===p.id))rows.push(o);
+  const h=rows.reduce((a,o)=>a+durH(o),0),g=rows.filter(o=>gg(o)==='GECE').length;
+  put(0,0,`${up(AY[S.m])} ${S.y} AYI TRAFİK KONTROL GÖREV PROGRAMI`,TT);
+  put(1,0,`${p.name}${p.rank?' – '+p.rank:''}   ·   ${rows.length} görev · ${nf(h,1)} saat${g?` · ${g} gece`:''}`,SB);
+  for(let c=1;c<=C;c++){put(0,c,'',TT);put(1,c,'',SB)}M.push({s:{r:0,c:0},e:{r:0,c:C}},{s:{r:1,c:0},e:{r:1,c:C}});
+  ['TARİH','GÜN','ÇIKIŞ','DÖNÜŞ','SÜRE (SAAT)','TİM','KONTROL ŞEKLİ','GECE/ GÜNDÜZ','GÜZERGAH / SABİT NOKTA','DÜŞÜNCELER (K KODU)'].forEach((x,c)=>put(3,c,x,H));
+  let r=4,ds=4,ld=0;
+  const close=end=>{if(end>ds)M.push({s:{r:ds,c:0},e:{r:end,c:0}},{s:{r:ds,c:1},e:{r:end,c:1}})};
+  for(const o of rows){const ng=gg(o)==='GECE',fl=ng?'DDE0F2':offDay(o.d)?'EEF2FB':'',m=o.mem.find(m=>m.p===p.id),t=team(o.team);
+    if(o.d!==ld){if(ld)close(r-1);ds=r;ld=o.d;put(r,0,serial(o.d),tint(base,offDay(o.d)?'EEF2FB':''),'dd.mm.yyyy');put(r,1,GNU[wday(o.d)]+(isHol(o.d)?' (tatil)':''),tint(base,offDay(o.d)?'EEF2FB':''))}
+    else{put(r,0,'',base);put(r,1,'',base)}
+    put(r,2,tdot(o.s),tint(base,fl));put(r,3,tdot(o.e),tint(base,fl));put(r,4,+durH(o).toFixed(2),tint(base,fl),'0.0#');
+    put(r,5,(t?t.name:'')+(t&&!perm.has(t.id)?' (geçici)':''),tint(base,fl));put(r,6,o.mode,tint(base,fl));put(r,7,gg(o),tint(base,fl));
+    put(r,8,o.route,tint(L,fl));put(r,9,codeTxt(byId(S.codes,m.c)),tint(L,fl));r++}
+  if(ld)close(r-1);
+  if(!rows.length){put(r,0,'Bu ay görev yok.',L);for(let c=1;c<=C;c++)put(r,c,'',L);M.push({s:{r,c:0},e:{r,c:C}});r++}
+  // izin ve rapor günleri: ardışık aynı türdeki günler tek satır
+  const lm=leaveMap(p),runs=[];for(let d=1;d<=ndays();d++){const x=lm[d];if(!x)continue;const z=runs[runs.length-1];if(z&&z.t===x&&z.b===d-1)z.b=d;else runs.push({t:x,a:d,b:d})}
+  if(runs.length){r++;['İZİN / RAPOR','BAŞLANGIÇ','BİTİŞ','GÜN'].forEach((x,c)=>put(r,c,x,H));r++;
+    runs.forEach(x=>{put(r,0,ltn(x.t),L);put(r,1,serial(x.a),base,'dd.mm.yyyy');put(r,2,serial(x.b),base,'dd.mm.yyyy');put(r,3,x.b-x.a+1,base);r++})}
+  r++;put(r,0,'Mavi satırlar gece görevi, açık mavi satırlar hafta sonu / resmî tatil.',{font:{name:'Arial',sz:9,italic:true}});
+  ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r,c:C}});ws['!merges']=M;
+  ws['!cols']=[12,13,8,8,8,17,17,10,42,60].map(w=>({wch:w}));ws['!rows']=[{hpt:24},{hpt:20},{hpt:6},{hpt:30}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Görev Programı');
+  return XLSX.write(wb,{bookType:'xlsx',type:'array'})}
+$('#ppxlsx').onclick=async()=>{const p=byId(S.people,ppSel);if(!p)return;if(!window.XLSX)return toast('Excel kütüphanesi yüklenemedi');
+  const name=`${up(AY[S.m])} ${S.y} - ${p.name.replace(/[\\/:*?"<>|]/g,'')} görev programı.xlsx`,mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',data=personXlsx(p);
+  // telefonda paylaşım menüsü (WhatsApp seçilir); olmazsa dosya iner
+  if(!inFrame&&navigator.canShare){try{const f=new File([data],name,{type:mime});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(err){if(err&&err.name==='AbortError')return}}
+  if(await saveFile(name,data,mime))toast('Excel indirildi. WhatsApp’ta ataç (📎) ile bu dosyayı ekleyin.')};
 $('#ppcopy').onclick=async()=>{const t=$('#pptext').value;if(!t)return;
   try{await navigator.clipboard.writeText(t)}catch(err){const x=$('#pptext');x.focus();x.select();document.execCommand('copy')}
   toast('Program kopyalandı. WhatsApp’a yapıştırabilirsiniz.')};
