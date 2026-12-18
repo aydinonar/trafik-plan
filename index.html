@@ -567,7 +567,7 @@ function render(){
     b.className='issb '+(E?'e':W?'w':'ok');
     b.textContent=E?`⚠ ${E} kural ihlali${W?` · ${W} uyarı`:''}`:W?`${W} uyarı`:'✓ Kurallar sağlanıyor';}
   const bd=S.lastBackup?Math.floor((Date.now()-S.lastBackup)/864e5):null;
-  const encB=ENC&&S.encLoaded!==ENC.id?`<div class="banner" style="border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--bg))"><div><b>Hazır plan: ${esc(ENC.name)}</b><br>Size verilen şifreyi girip planı açın.</div><form class="encf acts"><input type="password" class="encp" placeholder="Şifre" autocomplete="off" autocapitalize="off" spellcheck="false" style="min-height:44px;width:180px"><button class="grn">Planı aç</button></form></div>`:'';
+  const encB=ENCS.filter(x=>!encOpened(x.id)).map(x=>`<div class="banner" style="border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--bg))"><div><b>Hazır plan: ${esc(x.name)}</b><br>Size verilen şifreyi girip planı açın.</div><form class="encf acts" data-id="${esc(x.id)}"><input type="password" class="encp" placeholder="Şifre" autocomplete="off" autocapitalize="off" spellcheck="false" style="min-height:44px;width:180px"><button class="grn">Planı aç</button></form></div>`).join('');
   $('#banner').innerHTML=encB+(!storeOk?`<div class="banner" style="border-color:var(--red)"><div><b>Bu görünümde veriler kaydedilemiyor.</b> Sayfayı kapatınca yaptığınız değişiklikler kaybolur. Çıkmadan önce yedek alın.</div><button class="bakb">Yedek indir</button></div>`:'')+
     (!S.people.length?`<div class="banner"><div><b>Başlamak için mevcut planınızı içe aktarın.</b> Aylık trafik kontrol planı Excel’ini seçin; personel, timler, K kodları, güzergâhlar ve o ayın görevleri otomatik okunur. Veriler yalnızca bu cihazda kalır.</div><label class="btn pri">Excel seç<input type="file" class="impb" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>`
     :(bd===null||bd>=7)?`<div class="banner"><div><b>${bd===null?'Henüz yedek alınmadı.':bd+' gündür yedek alınmadı.'}</b> Veriler yalnızca bu cihazın tarayıcısında duruyor; tarayıcı verileri silinirse plan da gider.</div><button class="bakb">Yedek indir</button></div>`:'')+
@@ -1131,11 +1131,11 @@ $('#banner').addEventListener('click',e=>{if(e.target.closest('.bakb'))backup();
 $('#load').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.v!==2)throw 0;mutate(()=>{S=migrate(d)})}catch(err){toast('Geçerli bir yedek dosyası değil')}};
 $('#reset').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tüm veriler silinsin mi? Tekrar tıklayın';b.style.color='var(--red)';return}mutate(()=>{S=seed()});b.textContent='Her şeyi sıfırla';b.style.color='';delete b.dataset.sure;toast('Sıfırlandı (Geri al ile dönebilirsiniz)')};
 
-// Sitede şifreli hazır plan (plan.enc) varsa, şifreyle açılabilsin
-let ENC=null;
-if(/^https?:$/.test(location.protocol)&&!inFrame)fetch('plan.enc',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ct){ENC=j;render()}}).catch(()=>{});
+// Sitede şifreli hazır planlar (plan.enc: tek plan ya da plan listesi) varsa, şifreyle açılabilsin
+let ENCS=[];const encOpened=id=>(S.encOpen||[]).includes(id)||S.encLoaded===id;
+if(/^https?:$/.test(location.protocol)&&!inFrame)fetch('plan.enc',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{ENCS=(Array.isArray(j)?j:[j]).filter(x=>x&&x.ct&&x.id);if(ENCS.length)render()}).catch(()=>{});
 const b64u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function openEnc(pw){
+async function openEnc(ENC,pw){
   const sub=crypto.subtle,base=await sub.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
   const bits=new Uint8Array(await sub.deriveBits({name:'PBKDF2',salt:b64u8(ENC.salt),iterations:ENC.it,hash:'SHA-256'},base,512));
   const iv=b64u8(ENC.iv),ct=b64u8(ENC.ct),mac=b64u8(ENC.mac);
@@ -1145,10 +1145,10 @@ async function openEnc(pw){
   const ak=await sub.importKey('raw',bits.slice(0,32),{name:'AES-CBC'},false,['decrypt']);
   return new Uint8Array(await sub.decrypt({name:'AES-CBC',iv},ak,ct))}
 $('#banner').addEventListener('submit',async e=>{if(!e.target.classList.contains('encf'))return;e.preventDefault();
-  const pw=e.target.querySelector('.encp').value.trim();if(!pw)return toast('Şifreyi yazın');
+  const ENC=ENCS.find(x=>x.id===e.target.dataset.id);if(!ENC)return;const pw=e.target.querySelector('.encp').value.trim();if(!pw)return toast('Şifreyi yazın');
   const btn=e.target.querySelector('button');btn.disabled=true;btn.textContent='Açılıyor…';
-  let u8;try{u8=await openEnc(pw)}catch(err){btn.disabled=false;btn.textContent='Planı aç';return toast('Şifre yanlış')}
-  try{let r;mutate(()=>{r=applyImport(importXlsx(u8));S.encLoaded=ENC.id});toast(`${ENC.name} planı yüklendi: ${r.n} görev`)}
+  let u8;try{u8=await openEnc(ENC,pw)}catch(err){btn.disabled=false;btn.textContent='Planı aç';return toast('Şifre yanlış')}
+  try{let r;mutate(()=>{r=applyImport(importXlsx(u8));S.encOpen=[...(S.encOpen||[]).filter(i=>i!==ENC.id),ENC.id]});toast(`${ENC.name} planı yüklendi: ${r.n} görev`)}
   catch(err){btn.disabled=false;btn.textContent='Planı aç';toast('Plan okunamadı: '+(err.message||err))}});
 
 // Dosyaya gömülü plan varsa (arkadaşa gönderilen sürüm) ilk açılışta yükle
