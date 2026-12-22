@@ -143,6 +143,21 @@ table{border-collapse:collapse;font-size:14px}
 .box label.f small{font-weight:400;color:var(--mut);font-size:13px}
 .note{color:var(--mut);font-size:14px;margin:6px 0 0}
 .brules{margin:0;padding-left:20px;display:grid;gap:8px}
+.sublay{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
+.subnav{display:flex;flex-direction:column;gap:2px;position:sticky;top:12px}
+.subnav .sg{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:14px 10px 6px}.subnav .sg:first-child{padding-top:0}
+.subnav button{justify-content:flex-start;border:0;min-height:38px;border-radius:8px;padding:0 10px;background:none;width:100%;gap:8px}
+.subnav button[aria-selected=true]{background:var(--we);color:var(--blue);font-weight:800;box-shadow:inset 3px 0 0 var(--blue)}
+.subnav button .st{margin-left:auto;font-size:11px;font-weight:800;padding:1px 6px;border-radius:5px;background:var(--green);color:#fff}.subnav button .st.off{background:var(--mut)}
+.subpane .ph{margin:0 0 4px;font-size:19px}
+.stab{width:100%;border-collapse:collapse;margin-top:10px}.stab th{text-align:left;font-size:13px;color:var(--mut);font-weight:700;padding:8px 10px;border-bottom:2px solid var(--line)}
+.stab td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}.stab td.k{width:55%}.stab td.k b{display:block}.stab td.k small{color:var(--mut);font-size:13px}
+.stab input[type=number]{width:90px}.stab select{max-width:100%}
+.onoff{display:flex;align-items:center;justify-content:space-between;gap:14px;border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0}
+.onoff.off{border-style:dashed;opacity:.85}.onoff label{display:flex;gap:8px;align-items:center;font-weight:700;white-space:nowrap}
+.ktab td{padding:8px 6px}.ktab td.c{text-align:center}
+@media(max-width:800px){.sublay{grid-template-columns:minmax(0,1fr)}.subnav{position:static;flex-direction:row;flex-wrap:wrap}.subnav .sg{display:none}.subnav button{width:auto;border:1.5px solid var(--line)}.stab td.k{width:auto}}
+.seatabs{display:flex;gap:6px}.seatabs button[aria-selected=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .htab{border-collapse:collapse;margin:4px 0 6px}.htab th,.htab td{padding:4px 8px 4px 0;text-align:left}.htab th{font-weight:600;font-size:14px}.htab input{min-height:38px}
 .kx{font-size:13px;color:var(--mut);max-width:260px;margin-bottom:4px}.mut{color:var(--mut)}
 .kyer{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px}
@@ -265,7 +280,8 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
     <span class="ng">Sabit tanımlar</span>
     <button role="tab" data-v="kod">K kodları</button>
     <button role="tab" data-v="per">Personel ve timler</button>
-    <button role="tab" data-v="sab">Şablon ve güzergâhlar</button>
+    <button role="tab" data-v="saat">Çalışma saatleri</button>
+    <button role="tab" data-v="sab">Güzergâhlar</button>
     <button role="tab" data-v="kural">Kurallar</button>
     <span class="ng">Sistem</span>
     <button role="tab" data-v="ayar">Ayarlar</button>
@@ -326,36 +342,49 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
     <div class="box" id="rot"></div>
   </section>
 
-  <section class="view" id="v-sab">
-    <p class="note" style="margin:0 0 6px">Otomatik planlama her gün için: <b>nöbetçi tim</b> gündüz ve gece görevlerini, <b>destek tim</b> gündüz görevlerini, <b>bir önceki günün nöbetçisi</b> gece yarısından sonraki görevi yapar.</p>
+  <section class="view" id="v-saat">
+    <div class="box" id="seabox" style="margin-bottom:14px"></div>
+    <div class="seatabs" id="seatabs" role="tablist" aria-label="Mevsim"></div>
+    <h2 id="tplh" style="margin-top:14px">Görev saatleri</h2>
+    <p class="note" style="margin:0 0 10px">Otomatik planlama her gün için: <b>nöbetçi tim</b> gündüz ve gece görevlerini, <b>destek tim</b> gündüz görevlerini, <b>bir önceki günün nöbetçisi</b> gece yarısından sonraki görevi yapar.</p>
     <div class="grid2" id="tpl"></div>
-    <h2>Güzergâhlar ve sabit noktalar</h2>
+    <h2 id="hh">Gündüz / gece saatleri</h2>
+    <div class="box" id="hbox"></div>
+  </section>
+
+  <section class="view" id="v-sab">
+    <h2 style="margin-top:0">Güzergâhlar ve sabit noktalar</h2>
     <div class="scroll"><table class="form" id="rtable"></table></div>
     <p style="margin-top:10px"><button id="addr">+ Güzergâh ekle</button></p>
   </section>
 
   <section class="view" id="v-kural">
-    <div class="grid2">
-      <div class="box" id="rules"></div>
-      <div class="box">
-        <h3 style="margin-top:0">Birim kuralları (Şarköy)</h3>
-        <p class="note" style="margin:0 0 10px">Otomatik planlama bu kurallara uyar; elle yazılan görevler kurala uymuyorsa “Ayın kural kontrolü” listesinde gösterilir.</p>
-        <ul class="brules" id="brules"></ul>
-        <p class="note">Kod kısıtlarını <b>K kodları</b> sekmesinde “Düzenle” ile, yer kurallarını <b>Şablon ve güzergâhlar</b> sekmesinde, saat ve kış ayarlarını bu sayfanın solunda değiştirebilirsiniz.</p>
-        <p class="note">Tatiller: <b>Tatil işaretle</b> günü hafta sonu gibi planlatır; <b>Okul tatili</b> günü normal planlatır, yalnızca okul günü kodları (K-11) yazılmaz. İkisi de Günlük plan sekmesindedir.</p>
-      </div>
+    <div class="sublay">
+      <nav class="subnav" id="knav" aria-label="Kural bölümleri"></nav>
+      <div class="box subpane" id="kpane"></div>
     </div>
   </section>
 
   <section class="view" id="v-ayar">
-    <div class="grid2">
-      <div class="box" id="heads"></div>
+    <div class="sublay">
+      <nav class="subnav" id="anav" aria-label="Ayar bölümleri">
+        <span class="sg">Ayarlar</span><button data-asub="kurum" aria-selected="true">Kurum ve çıktı</button>
+        <span class="sg">Veri</span><button data-asub="yedek">Kayıt ve yedekler</button>
+      </nav>
+      <div class="box subpane">
+        <div data-apane="kurum">
+          <h3 class="ph">Kurum ve çıktı</h3><p class="note" style="margin:0 0 12px">Excel çıktısının üstünde ve altında görünür.</p>
+          <div id="heads"></div>
+          <h3>İmza alanları</h3>
+          <div class="grid2" id="signs"></div>
+        </div>
+        <div data-apane="yedek" hidden>
+          <h3 class="ph">Kayıt ve yedekler</h3>
+          <p class="note" style="margin:0 0 12px">Tüm veriler bu bilgisayardaki tarayıcıda saklanır. Başka bilgisayara geçmek ya da güvenceye almak için yedek alın.</p>
+          <div class="acts"><button id="bak">Yedek indir (.json)</button><label class="btn">Yedek yükle<input type="file" id="load" accept=".json" hidden></label><button id="reset">Her şeyi sıfırla</button></div>
+        </div>
+      </div>
     </div>
-    <h2>İmza bölümü</h2>
-    <div class="grid2" id="signs"></div>
-    <h2>Veri yedeği</h2>
-    <p class="note" style="margin-bottom:10px">Tüm veriler bu bilgisayardaki tarayıcıda saklanır. Başka bilgisayara geçmek ya da güvenceye almak için yedek alın.</p>
-    <div class="acts"><button id="bak">Yedek indir (.json)</button><label class="btn">Yedek yükle<input type="file" id="load" accept=".json" hidden></label><button id="reset">Her şeyi sıfırla</button></div>
   </section>
 </div></main>
 <datalist id="routes"></datalist>
@@ -479,6 +508,11 @@ function migrate(D){const P=n=>String(n).padStart(2,'0');D.settings.maxPeople??=
     const k1=(D.codes||[]).find(c=>U(c.code).replace(/[^A-Z0-9]/g,'')==='K1');
     for(const r of D.routes||[])if(k1&&r.only===k1.id&&U(r.name).includes('ÇENGELLİ')&&!U(r.name).includes('YOL AYRIMI'))delete r.only;
     D.kv=4}
+  // yaz / kış (bir kez): görev şablonu ve saatler iki mevsime aynen kopyalanır; davranış değişmez
+  if(D.kv<5){const cp=x=>JSON.parse(JSON.stringify(x)),st=D.settings;
+    if(D.tpl&&D.tpl.wd)D.tpl={yaz:cp(D.tpl),kis:cp(D.tpl)};
+    if(st.hours&&st.hours.wd)st.hours={yaz:cp(st.hours),kis:cp(st.hours)};
+    D.kv=5}
   return D}
 migrate(S);
 let storeOk=true;try{localStorage.setItem(SKEY+'-t','1');localStorage.removeItem(SKEY+'-t')}catch(e){storeOk=false}
@@ -501,7 +535,9 @@ const span=o=>{const s=min(o.s);let e=min(o.e);if(isNaN(s)||isNaN(e))return null
 const durH=o=>{const p=span(o);return p?(p[1]-p[0])/60:0};
 // gün türüne göre saatler (hafta içi / hafta sonu-tatil)
 const HDEF={dayStart:'07:00',nightStart:'17:30',dayEnd:'18:00',eveStart:'21:00'};
-const hrs=d=>({...HDEF,...((S.settings.hours||{})[offDay(d)?'we':'wd']||{})});
+const sea=(m=S.m)=>(S.settings.winter||[]).includes(m)?'kis':'yaz';   // bu ayın mevsimi
+const SEA={yaz:'Yaz',kis:'Kış'};
+const hrs=d=>({...HDEF,...((((S.settings.hours||{})[sea()])||{})[offDay(d)?'we':'wd']||{})});
 const hmin=(d,k)=>{const v=min(hrs(d)[k]);return isNaN(v)?min(HDEF[k]):v};
 const gg=o=>o.gg&&o.gg!=='oto'?o.gg:((()=>{const s=min(o.s);return s>=hmin(o.d,'dayStart')&&s<hmin(o.d,'nightStart')?'GÜNDÜZ':'GECE'})());
 const ops=(k=mk())=>S.plan[k]||(S.plan[k]=[]);
@@ -564,22 +600,24 @@ const tcase=s=>String(s).toLocaleLowerCase('tr').replace(/(^|[\s-])(\S)/g,(m,a,b
 const routeOkFor=(r,yer)=>{const p=rparts(r).filter(x=>ptok(x)!=='');return p.length>0&&p.every(x=>yer.some(w=>fold(x).includes(fold(w))))};
 const routeObj=name=>S.routes.find(r=>r.name===name);
 const isWinter=(m=S.m)=>(S.settings.winter||[]).includes(m);
-const hsRoute=()=>{const r=byId(S.routes,S.settings.weRoute);return r?r.name:''};
+const hsRoute=()=>{if(!ruleOn('kis'))return '';const r=byId(S.routes,S.settings.weRoute);return r?r.name:''};
 const isHsSeyir=r=>!!r&&r===hsRoute();
-const onlyCode=r=>{const x=routeObj(r);return x&&x.only?byId(S.codes,x.only):null};
+const ruleOn=k=>(S.settings.ruleOn||{})[k]!==false;   // kod, guz, kis, sessiz — hepsi varsayılan açık
+const onlyCode=r=>{if(!ruleOn('guz'))return null;const x=routeObj(r);return x&&x.only?byId(S.codes,x.only):null};
 const qa=d=>hmin(d,'dayEnd'),qb=d=>hmin(d,'eveStart');
 // bu K kodu bu göreve yazılabilir mi; yazılamıyorsa nedeni
 function codeBlock(c,o){if(!c)return '';const s=min(o.s),oc=onlyCode(o.route);
   if(oc&&cn(c)!==cn(oc))return `${tcase(o.route)} noktasına yalnızca ${oc.code} yazılır`;
+  if(!ruleOn('kod'))return '';
   if(c.from&&s<min(c.from)&&s>=hmin(o.d,'dayStart'))return `${c.code} yalnızca ${c.from.replace(':','.')}’den sonra başlayan görevlere yazılır`;
   if(c.okul&&offDay(o.d))return `${c.code} yalnızca okul olan günlerde (hafta içi) yazılır`;
   if(c.okul&&isShol(o.d))return `${c.code} okul tatilinde yazılmaz`;
   if(c.yer&&c.yer.length&&!routeOkFor(o.route,c.yer))return `${c.code} yalnızca ${c.yer.map(tcase).join(', ')} bölgesinde yazılır`;
   return ''}
 // bu güzergâh bu güne yazılabilir mi
-const routeBlock=(r,d)=>{const x=routeObj(r);return x&&x.kisWe&&isWinter()&&!offDay(d)?`Kış aylarında ${tcase(r)} için yalnızca hafta sonu görev yazılır`:''};
+const routeBlock=(r,d)=>{if(!ruleOn('guz'))return '';const x=routeObj(r);return x&&x.kisWe&&isWinter()&&!offDay(d)?`Kış aylarında ${tcase(r)} için yalnızca hafta sonu görev yazılır`:''};
 // gündüz bitişi ile akşam başlangıcı arası boş kalmalı
-const inQuiet=o=>{const sp=span(o);return sp&&sp[0]<qb(o.d)&&sp[1]>qa(o.d)&&sp[0]<1440};
+const inQuiet=o=>{if(!ruleOn('sessiz'))return false;const sp=span(o);return sp&&sp[0]<qb(o.d)&&sp[1]>qa(o.d)&&sp[0]<1440};
 
 /* ---------- kural kontrolü ---------- */
 function check(){
@@ -643,7 +681,7 @@ function pickCode(o,pid,used,taken){
   const sc=c.map(k=>[k,(k.target-(used[k.id]||0))/Math.max(k.target,1)-(taken.has(k.id)?.6:0)-(mine.has(k.id)?.4:0)+(k5&&cn(k)===k5?1.5:0)+Math.random()*.05]).sort((a,b)=>b[1]-a[1]);
   const k=sc[0][0];used[k.id]=(used[k.id]||0)+1;taken.add(k.id);return k.id}
 function genDay(d,used,ru){
-  const tp=offDay(d)?S.tpl.we:S.tpl.wd,N=nightTeam(d),P=nightTeam(d-1);
+  const tp=S.tpl[sea()][offDay(d)?'we':'wd'],N=nightTeam(d),P=nightTeam(d-1);
   const sup=S.rotation.order.map(team).filter(t=>t&&t!==N&&t!==P);
   const jobs=[];if(P)tp.prev.forEach(s=>jobs.push([P,s]));if(N)tp.duty.forEach(s=>jobs.push([N,s]));sup.forEach(t=>tp.sup.forEach(s=>jobs.push([t,s])));
   let made=0;const le={};
@@ -652,8 +690,8 @@ function genDay(d,used,ru){
     if(!tmem(t).length)continue;
     let s=min(sl.s),e=min(sl.e);
     const lim=(le[t.id]??-1e9)+S.settings.minGap;
-    const A=qa(d),B=qb(d),q=(a,b)=>a<B&&b>A&&!(s<B&&e>A);
-    if(S.settings.jitter&&s>0){const J=[-15,0,15,0].sort(()=>Math.random()-.5);const j=J.find(j=>s+j>=0&&e+j<=1439&&s+j>=lim&&!q(s+j,e+j)&&!(min(sl.s)>=B&&s+j<B));if(j!=null)s+=j,e+=j}
+    const A=qa(d),B=qb(d),q=(a,b)=>ruleOn('sessiz')&&a<B&&b>A&&!(s<B&&e>A);
+    if(S.settings.jitter&&s>0){const J=[-15,0,15,0].sort(()=>Math.random()-.5);const j=J.find(j=>s+j>=0&&e+j<=1439&&s+j>=lim&&!q(s+j,e+j)&&!(ruleOn('sessiz')&&min(sl.s)>=B&&s+j<B));if(j!=null)s+=j,e+=j}
     if(s<lim){const L=e-s;s=lim;e=Math.min(1439,s+L)}
     const o={id:uid(),d,team:t.id,s:hm(s),e:sl.e==='23:59'?'23:59':hm(e),mode:sl.mode==='seyir'?'SEYİR H.KONTROL':'SABİT KONTROL',gg:'oto',route:'',mem:[]};
     const mem=pickMembers(t,o);if(!mem.length)continue;
@@ -806,7 +844,7 @@ function renderPersonProg(MP){
   $('#pptext').value=t;$('#ppcopy').disabled=$('#ppxlsx').disabled=!p;
   if(p){a.href=`https://wa.me/${num}?text=${encodeURIComponent(t)}`;a.textContent=num?'Metni WhatsApp’ta gönder':'Metni WhatsApp’ta paylaş';
     a.title=num?`${p.name} kişisine gönder (${p.phone})`:'Telefon numarası kayıtlı değil; WhatsApp’ta kişiyi siz seçersiniz'}else a.removeAttribute('href')}
-const kSum=c=>[c.from?`${c.from.replace(':','.')}’den sonra`:'',c.okul?'okul günleri':'',c.yer&&c.yer.length?c.yer.map(tcase).join(', '):'',...S.routes.filter(r=>r.only===c.id).map(r=>'tek kod: '+tcase(rparts(r.name).join('-')))].filter(Boolean).map(esc).join(' · ');
+const kSum=c=>[!c.day?'gündüz yok':'',!c.night?'gece yok':'',!c.we?'h.sonu yok':'',c.mode&&c.mode!=='her'?'yalnızca '+(c.mode==='seyir'?'seyir':'sabit'):'',c.from?`${c.from.replace(':','.')}’den sonra`:'',c.okul?'okul günleri':'',c.yer&&c.yer.length?c.yer.map(tcase).join(', '):'',...S.routes.filter(r=>r.only===c.id).map(r=>'tek kod: '+tcase(rparts(r.name).join('-')))].filter(Boolean).map(esc).join(' · ');
 function renderKdlg(){const d=$('#kdlg'),c=byId(S.codes,d.dataset.id);if(!c)return;const Y=new Set(c.yer||[]);
   $('#kdh').textContent='K kodu kısıtları – '+c.code;$('#kdesc').textContent=c.desc;
   $('#kbody').innerHTML=`<div class="grid2" style="gap:10px 20px">
@@ -818,11 +856,9 @@ function renderKdlg(){const d=$('#kdlg'),c=byId(S.codes,d.dataset.id);if(!c)retu
     <div class="acts" style="margin-top:8px"><button class="sm" data-kyall="0">Seçimi temizle</button></div>`}
 function renderCodes(){
   const u=usedCounts();
-  $('#ktable').innerHTML='<tr><th>Kod</th><th>Açıklama (Excel’e aynen yazılır)</th><th>Gündüz</th><th>Gece</th><th>H.sonu</th><th>Kontrol şekli</th><th>Kısıtlar</th><th class="n">Aylık hedef</th><th class="n">Planlanan</th><th>Durum</th><th></th></tr>'+
+  $('#ktable').innerHTML='<tr><th>Kod</th><th>Açıklama (Excel’e aynen yazılır)</th><th>Kurallar</th><th class="n">Aylık hedef</th><th class="n">Planlanan</th><th>Durum</th><th></th></tr>'+
   S.codes.map(c=>{const n=u[c.id]||0,r=c.target?n/c.target:0;return `<tr data-id="${c.id}"><td><input data-k="code" value="${esc(c.code)}" style="width:80px"></td><td><input data-k="desc" value="${esc(c.desc)}" style="width:100%;min-width:300px"></td>
-  <td><input type="checkbox" data-k="day"${c.day?' checked':''}></td><td><input type="checkbox" data-k="night"${c.night?' checked':''}></td><td><input type="checkbox" data-k="we"${c.we?' checked':''}></td>
-  <td><select data-k="mode">${[['her','Her ikisi'],['sabit','Sadece sabit'],['seyir','Sadece seyir']].map(([v,l])=>`<option value="${v}"${c.mode===v?' selected':''}>${l}</option>`).join('')}</select></td>
-  <td><div class="kx">${kSum(c)||'<span class="mut">—</span>'}</div><button class="sm" data-kedit="${c.id}">Düzenle</button></td>
+  <td><div class="kx">${kSum(c)||'<span class="mut">—</span>'}</div><button class="sm" data-kgo="${c.id}">Kurallarda aç</button></td>
   <td class="n"><input type="number" min="0" data-k="target" value="${c.target}"></td><td class="n"><b>${n}</b></td>
   <td><div class="bar" title="${n} / ${c.target}"><i class="${r>1.15?'hi':r<.85?'lo':''}" style="width:${Math.min(100,r*100)}%"></i></div></td><td><button class="x" data-del="${c.id}" aria-label="Kodu sil">×</button></td></tr>`}).join('');
 }
@@ -867,39 +903,78 @@ function renderPeople(){
   <label class="f" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">Sıranın ilk timi (${ord[0]?esc(tshort(ord[0])):'—'}) şu tarihte nöbetçi: <input type="date" id="anchor" value="${esc(S.rotation.anchor)}"></label>
   <p class="note">Sıra ay geçişlerinde kesintisiz devam eder. İçe aktarılan planın ilk günlerine bakılarak kendiliğinden ayarlanır.</p>`;
 }
+let tplSea=null;const tsea=()=>tplSea||sea();
 function renderTpl(){
-  const R=[['prev','Önceki günün nöbetçisi'],['duty','Nöbetçi tim'],['sup','Destek tim(ler)']];
-  $('#tpl').innerHTML=[['wd','Hafta içi'],['we','Hafta sonu ve resmî tatil']].map(([k,l])=>`<div class="box"><h3 style="margin-top:0">${l}</h3>${R.map(([r,rl])=>`<p style="margin:10px 0 6px;font-weight:600">${rl}</p>${S.tpl[k][r].map((s,i)=>`<div class="slot" data-t="${k}" data-r="${r}" data-i="${i}"><input type="time" data-k="s" value="${s.s}">–<input type="time" data-k="e" value="${s.e}"><select data-k="mode"><option value="sabit"${s.mode==='sabit'?' selected':''}>Sabit</option><option value="seyir"${s.mode==='seyir'?' selected':''}>Seyir</option></select><button class="x" data-act="rms" aria-label="Sil">×</button></div>`).join('')}<button class="sm" data-adds="${k}|${r}">+ Saat ekle</button>`).join('')}</div>`).join('');
+  const R=[['prev','Önceki günün nöbetçisi'],['duty','Nöbetçi tim'],['sup','Destek tim(ler)']],z=tsea(),T=S.tpl[z],st=S.settings,W=st.winter||[];
+  $('#seabox').innerHTML=`<h3 style="margin-top:0">Kış ayları</h3><div class="acts" style="gap:4px 14px">${AY.map((a,i)=>`<label style="display:flex;gap:5px;align-items:center"><input type="checkbox" data-wm="${i}"${W.includes(i)?' checked':''}> ${a}</label>`).join('')}</div>
+    <p class="note">İşaretli aylarda <b>kış</b>, diğerlerinde <b>yaz</b> saatleri kullanılır. Kış kuralları (kışın yalnızca hafta sonu yazılan yerler, hafta sonu ilk görevi) da bu aylarda uygulanır. ${AY[S.m]} ${S.y}: <b>${SEA[sea()]}</b> uygulaması.</p>`;
+  $('#seatabs').innerHTML=['yaz','kis'].map(k=>`<button role="tab" data-sea="${k}" aria-selected="${k===z}">${SEA[k]} saatleri${k===sea()?' (bu ay)':''}</button>`).join('');
+  $('#tplh').textContent=`Görev saatleri – ${SEA[z]}`;$('#hh').textContent=`Gündüz / gece saatleri – ${SEA[z]}`;
+  $('#tpl').innerHTML=[['wd','Hafta içi'],['we','Hafta sonu ve resmî tatil']].map(([k,l])=>`<div class="box"><h3 style="margin-top:0">${l}</h3>${R.map(([r,rl])=>`<p style="margin:10px 0 6px;font-weight:600">${rl}</p>${T[k][r].map((s,i)=>`<div class="slot" data-t="${k}" data-r="${r}" data-i="${i}"><input type="time" data-k="s" value="${s.s}">–<input type="time" data-k="e" value="${s.e}"><select data-k="mode"><option value="sabit"${s.mode==='sabit'?' selected':''}>Sabit</option><option value="seyir"${s.mode==='seyir'?' selected':''}>Seyir</option></select><button class="x" data-act="rms" aria-label="Sil">×</button></div>`).join('')}<button class="sm" data-adds="${k}|${r}">+ Saat ekle</button>`).join('')}</div>`).join('');
+  {const H=(st.hours||{})[z]||{},RR=[['dayStart','Gündüz başlangıcı'],['nightStart','Gece başlangıcı'],['dayEnd','Gündüz görevleri en geç biter'],['eveStart','Akşam görevleri en erken başlar']];
+    $('#hbox').innerHTML=`<table class="htab"><tr><th></th><th>Hafta içi</th><th>Hafta sonu / tatil</th></tr>${RR.map(([k,l])=>`<tr><th scope="row">${l}</th>${['wd','we'].map(w=>`<td><input type="time" data-h="${w}|${k}" value="${esc((H[w]||{})[k]||HDEF[k])}" aria-label="${l} – ${w==='wd'?'hafta içi':'hafta sonu'}"></td>`).join('')}</tr>`).join('')}</table>
+      <p class="note">Gündüz başlangıcı ile gece başlangıcı arasında başlayan görev GÜNDÜZ, diğerleri GECE sayılır (her görevde elle değiştirilebilir). Gündüz görevlerinin bitişi ile akşam görevlerinin başlangıcı arası genelde boş kalır.</p>`}
   const ru=routeUse();
-  $('#rtable').innerHTML='<tr><th>Güzergâh / sabit nokta (Excel’e aynen yazılır)</th><th>Tür</th><th>Yalnızca bu kod</th><th>Kışın yalnızca h.sonu</th><th class="n">Bu ay</th><th></th></tr>'+S.routes.map(r=>`<tr data-id="${r.id}"><td><input data-k="name" value="${esc(r.name)}" style="width:100%;min-width:320px"></td><td><select data-k="type"><option value="sabit"${r.type==='sabit'?' selected':''}>Sabit nokta</option><option value="seyir"${r.type==='seyir'?' selected':''}>Seyir güzergâhı</option></select></td><td><select data-k="only" style="max-width:220px"><option value="">Her kod</option>${S.codes.map(c=>`<option value="${c.id}"${r.only===c.id?' selected':''}>${esc(c.code+' '+c.desc.slice(0,34))}</option>`).join('')}</select></td><td style="text-align:center"><input type="checkbox" data-k="kisWe"${r.kisWe?' checked':''} aria-label="Kış aylarında yalnızca hafta sonu"></td><td class="n">${ru[r.name]||0}</td><td><button class="x" data-del="${r.id}" aria-label="Sil">×</button></td></tr>`).join('');
+  $('#rtable').innerHTML='<tr><th>Güzergâh / sabit nokta (Excel’e aynen yazılır)</th><th>Tür</th><th>Kurallar</th><th class="n">Bu ay</th><th></th></tr>'+S.routes.map(r=>`<tr data-id="${r.id}"><td><input data-k="name" value="${esc(r.name)}" style="width:100%;min-width:320px"></td><td><select data-k="type"><option value="sabit"${r.type==='sabit'?' selected':''}>Sabit nokta</option><option value="seyir"${r.type==='seyir'?' selected':''}>Seyir güzergâhı</option></select></td><td class="kx">${[r.only&&byId(S.codes,r.only)?'yalnızca '+esc(byId(S.codes,r.only).code):'',r.kisWe?'kışın yalnızca h.sonu':''].filter(Boolean).join(' · ')||'<span class="mut">—</span>'}</td><td class="n">${ru[r.name]||0}</td><td><button class="x" data-del="${r.id}" aria-label="Sil">×</button></td></tr>`).join('');
 }
+/* ---------- Kurallar sayfası (iç menülü, Kural | Değer) ---------- */
+let kSub='genel';
+const KSUB=[['genel','Genel planlama',null],['kod','K kodu kuralları','kod'],['guz','Güzergâh kuralları','guz'],['kis','Kış kuralları','kis'],['ozet','Kural özeti',null]];
+function ruleSummary(){const L=[],st=S.settings,T=x=>String(x).replace(':','.'),off=k=>ruleOn(k)?'':' <span class="mut">(kapalı)</span>';
+  for(const c of S.codes){const b=`<b>${esc(c.code)}</b>${S.codes.filter(x=>x.code===c.code).length>1?` (${esc(tcase(c.desc).slice(0,40))})`:''}`;
+    if(c.from)L.push(`${b} yalnızca ${T(c.from)}’den sonra başlayan görevlere yazılır.${off('kod')}`);
+    if(c.okul)L.push(`${b} yalnızca okul olan günlerde${c.night?'':', gündüz'} yazılır.${off('kod')}`);
+    if(c.yer&&c.yer.length)L.push(`${b} yalnızca ${esc(c.yer.map(tcase).join(', '))} bölgesinde yazılır.${off('kod')}`)}
+  for(const r of S.routes){const oc=r.only&&byId(S.codes,r.only);if(oc)L.push(`<b>${esc(tcase(r.name))}</b> noktasına yalnızca ${esc(oc.code)} yazılır.${off('guz')}`)}
+  for(const z of ['yaz','kis'])for(const [w,l] of [['wd','hafta içi'],['we','hafta sonu ve tatillerde']]){const h={...HDEF,...(((st.hours||{})[z]||{})[w]||{})};
+    L.push(`<b>${SEA[z]}</b>, ${l}: gündüz görevleri <b>${T(h.dayEnd)}’de</b> biter, akşam görevleri <b>${T(h.eveStart)}’den sonra</b> başlar; arası genelde boş kalır.${off('sessiz')} (${T(h.dayStart)}–${T(h.nightStart)} arasında başlayan görev gündüz sayılır.)`)}
+  const W=(st.winter||[]).map(i=>AY[i]),kw=S.routes.filter(r=>r.kisWe),hr=byId(S.routes,st.weRoute);
+  if(W.length&&kw.length)L.push(`<b>Kış aylarında (${W.join(', ')})</b> ${esc(kw.map(r=>tcase(rparts(r.name).join('-'))).join('; '))} için yalnızca hafta sonu ve tatil günleri görev yazılır.${off('guz')}`);
+  if(W.length&&hr)L.push(`<b>Kış aylarında hafta sonu</b> ilk görev ${esc(tcase(hr.name))} seyir görevidir${st.weCode?`; ağırlıklı olarak ${esc(st.weCode)} yazılır`:''}.${off('kis')}`);
+  return L}
+function renderRules(){const st=S.settings;
+  $('#knav').innerHTML='<span class="sg">Kurallar</span>'+KSUB.map(([k,l,g])=>`<button data-ksub="${k}" aria-selected="${k===kSub}">${l}${g?`<span class="st${ruleOn(g)?'':' off'}">${ruleOn(g)?'Açık':'Kapalı'}</span>`:''}</button>`).join('');
+  const row=(title,desc,ctl)=>`<tr><td class="k"><b>${title}</b>${desc?`<small>${desc}</small>`:''}</td><td>${ctl}</td></tr>`;
+  const num=k=>`<input type="number" min="0" data-s="${k}" value="${esc(st[k])}">`,chk=(k,l)=>`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="${k}"${st[k]?' checked':''}> ${l}</label>`;
+  const tog=(g,l,d)=>`<div class="onoff${ruleOn(g)?'':' off'}"><div><b>${l}</b><br><small class="mut">${d}</small></div><label><input type="checkbox" data-ro="${g}"${ruleOn(g)?' checked':''}> ${ruleOn(g)?'Açık':'Kapalı'}</label></div>`;
+  const head=(h,d)=>`<h3 class="ph">${h}</h3><p class="note" style="margin:0 0 6px">${d}</p>`;
+  let h='';
+  if(kSub==='genel')h=head('Genel planlama','Otomatik planlamanın ve kural kontrolünün temel ayarları.')+`<table class="stab"><tr><th>Kural</th><th>Değer</th></tr>`+
+    row('Görevde en az kişi','Daha az kişili görevler uyarı verir.',num('minPeople'))+
+    row('Kişi başı günlük en çok görev','Bir personelin aynı gün çıkabileceği görev sayısı.',num('maxPerDay'))+
+    row('Görevler arası en az ara (dakika)','Aynı kişinin iki görevi arasında bırakılacak süre. Çakışma her zaman hatadır.',num('minGap'))+
+    row('Bir görevde timin tamamına aynı K kodu','Excel’de DÜŞÜNCELER hücresi tim boyunca birleşir. Kapalıyken her kişiye ayrı kod verilir.',chk('sameCode','Aynı kod'))+
+    row('Otomatik planda saatleri ±15 dk kaydır','Görev saatleri her gün aynı olmasın diye.',chk('jitter','Kaydır'))+
+    row('Görevde en çok kişi','0 yazarsanız timin tamamı göreve çıkar. Daha küçük bir sayıda otomatik planlama timden o ay en az yüklü olanları seçer (gece ve hafta sonu görevleri daha ağır sayılır).',num('maxPeople'))+
+    row('Eksik kalan görevi başka timden tamamla','İzin veya kısıt yüzünden görev “en az kişi” sayısının altına düşerse, o saatte boşta olan en az yüklü personel eklenir.',chk('fill','Tamamla'))+
+    `</table>`+tog('sessiz','Gündüz ile akşam arası boşluk','Gündüz görevleri bitince akşam görevlerine kadar boş kalır. Saatler <b>Çalışma saatleri</b> sayfasındadır.');
+  else if(kSub==='kod')h=head('K kodu kuralları','Her kodun hangi saatte, hangi günlerde ve nerede yazılabileceği. Yerleri değiştirmek için “Yerler”e basın.')+
+    tog('kod','K kodu kuralları','En erken saat, okul günü ve yer kuralları. Kapalıyken yalnızca gündüz / gece / hafta sonu / kontrol şekli uygulanır.')+
+    `<div class="scroll"><table class="stab ktab"><tr><th>Kod</th><th>En erken başlama</th><th>Okul günü</th><th>Gündüz</th><th>Gece</th><th>H.sonu</th><th>Kontrol şekli</th><th>Yazılabileceği yerler</th></tr>${S.codes.map(c=>`<tr data-kid="${c.id}"><td class="k" style="width:auto"><b>${esc(c.code)}</b><small>${esc(tcase(c.desc).slice(0,60))}</small></td>
+      <td><input type="time" data-kf="from" value="${esc(c.from||'')}" aria-label="En erken başlama"></td>
+      <td class="c"><input type="checkbox" data-kf="okul"${c.okul?' checked':''} aria-label="Yalnızca okul günü"></td>
+      ${['day','night','we'].map(k=>`<td class="c"><input type="checkbox" data-kf="${k}"${c[k]?' checked':''}></td>`).join('')}
+      <td><select data-kf="mode">${[['her','Her ikisi'],['sabit','Sadece sabit'],['seyir','Sadece seyir']].map(([v,l])=>`<option value="${v}"${c.mode===v?' selected':''}>${l}</option>`).join('')}</select></td>
+      <td><div class="kx">${c.yer&&c.yer.length?esc(c.yer.map(tcase).join(', ')):'<span class="mut">her yer</span>'}</div><button class="sm" data-kedit="${c.id}">Yerler</button></td></tr>`).join('')}</table></div>`;
+  else if(kSub==='guz')h=head('Güzergâh kuralları','Bir noktaya yalnızca tek kod yazılması ve kış aylarında yalnızca hafta sonu görev verilmesi.')+
+    tog('guz','Güzergâh kuralları','“Yalnızca bu kod” ve “kışın yalnızca hafta sonu” kuralları.')+
+    `<div class="scroll"><table class="stab"><tr><th>Güzergâh / sabit nokta</th><th>Yalnızca bu kod</th><th>Kışın yalnızca h.sonu</th></tr>${S.routes.map(r=>`<tr data-rid="${r.id}"><td class="k"><b style="font-weight:600">${esc(r.name)}</b></td>
+      <td><select data-rk="only" style="max-width:260px"><option value="">Her kod</option>${S.codes.map(c=>`<option value="${c.id}"${r.only===c.id?' selected':''}>${esc(c.code+' '+c.desc.slice(0,34))}</option>`).join('')}</select></td>
+      <td class="c" style="text-align:center"><input type="checkbox" data-rk="kisWe"${r.kisWe?' checked':''} aria-label="Kışın yalnızca hafta sonu"></td></tr>`).join('')}</table></div>`;
+  else if(kSub==='kis')h=head('Kış kuralları',`Kış ayları: <b>${(st.winter||[]).map(i=>AY[i]).join(', ')||'seçilmedi'}</b>. Ayları <b>Çalışma saatleri</b> sayfasından değiştirirsiniz.`)+
+    tog('kis','Kışın hafta sonu ilk görevi','Hafta sonu ve tatil günlerinin ilk gündüz görevi aşağıdaki güzergâhta seyir görevi olur.')+
+    `<table class="stab"><tr><th>Kural</th><th>Değer</th></tr>`+
+    row('Hafta sonu ilk görev güzergâhı','Nöbetçi timin günün ilk gündüz görevi.',`<select data-s="weRoute"><option value="">Kural yok</option>${S.routes.map(r=>`<option value="${r.id}"${st.weRoute===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select>`)+
+    row('Bu görevde ağırlıklı yazılacak kod','Hedefi dolmadıkça bu kod öne alınır.',`<select data-s="weCode"><option value="">Ağırlık yok</option>${[...new Set(S.codes.map(c=>c.code))].map(k=>`<option${st.weCode===k?' selected':''}>${esc(k)}</option>`).join('')}</select>`)+
+    `</table><p class="note">Kışın yalnızca hafta sonu görev yazılan yerleri <b>Güzergâh kuralları</b> bölümünde işaretlersiniz.</p>`;
+  else h=head('Kural özeti','Otomatik planlama bu kurallara uyar; elle yazılan görevler kurala uymuyorsa Günlük plandaki “Ayın kural kontrolü” listesinde gösterilir.')+
+    `<ul class="brules" style="margin-top:10px">${ruleSummary().map(x=>`<li>${x}</li>`).join('')}</ul>
+    <p class="note">Tatiller: <b>Tatil işaretle</b> günü hafta sonu gibi planlatır; <b>Okul tatili</b> günü normal planlatır, yalnızca okul günü kodları (K-11) yazılmaz. İkisi de Günlük plan sayfasındadır.</p>`;
+  $('#kpane').innerHTML=h}
 function renderSettings(){
   const st=S.settings;
   const F=(k,l,s,t='number')=>`<label class="f">${l}<input type="${t}" data-s="${k}" value="${esc(st[k])}"${t==='number'?' min="0"':''}><small>${s}</small></label>`;
-  $('#rules').innerHTML='<h3 style="margin-top:0">Planlama kuralları</h3>'+F('minPeople','Görevde en az kişi','Daha az kişili görevler uyarı verir.')+F('maxPerDay','Kişi başı günlük en çok görev','Bir personelin aynı gün çıkabileceği görev sayısı.')+F('minGap','Görevler arası en az ara (dakika)','Aynı kişinin iki görevi arasında bırakılacak süre. Çakışma her zaman hatadır.')+
-    `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="sameCode"${st.sameCode?' checked':''}> Bir görevde timin tamamına aynı K kodu<small style="margin-left:4px">Excel’de DÜŞÜNCELER hücresi tim boyunca birleşir. Kapalıyken her kişiye ayrı kod verilir.</small></label>`+
-    `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="jitter"${st.jitter?' checked':''}> Otomatik planda saatleri ±15 dk kaydır<small style="margin-left:4px">Görev saatleri her gün aynı olmasın diye.</small></label>`+
-    '<h3>Saatler</h3>'+(()=>{const H=st.hours||{},R=[['dayStart','Gündüz başlangıcı'],['nightStart','Gece başlangıcı'],['dayEnd','Gündüz görevleri en geç biter'],['eveStart','Akşam görevleri en erken başlar']];
-      return `<table class="htab"><tr><th></th><th>Hafta içi</th><th>Hafta sonu / tatil</th></tr>${R.map(([k,l])=>`<tr><th scope="row">${l}</th>${['wd','we'].map(w=>`<td><input type="time" data-h="${w}|${k}" value="${esc((H[w]||{})[k]||HDEF[k])}" aria-label="${l} – ${w==='wd'?'hafta içi':'hafta sonu'}"></td>`).join('')}</tr>`).join('')}</table>
-      <small class="note" style="display:block;margin-bottom:12px">Gündüz başlangıcı ile gece başlangıcı arasında başlayan görev GÜNDÜZ, diğerleri GECE sayılır (her görevde elle değiştirilebilir). Gündüz görevlerinin bitişi ile akşam görevlerinin başlangıcı arası genelde boş kalır. Görevlerin saatlerini <b>Şablon ve güzergâhlar</b> sekmesinden değiştirirsiniz.</small>`})()+
-    '<h3>Kış kuralları</h3>'+
-    `<div class="f"><span>Kış ayları</span><div class="acts" style="gap:4px 12px;margin-top:4px">${AY.map((a,i)=>`<label style="display:flex;gap:5px;align-items:center;font-weight:400"><input type="checkbox" data-wm="${i}"${(st.winter||[]).includes(i)?' checked':''}> ${a}</label>`).join('')}</div><small>Kış kuralları (kışın yalnızca hafta sonu yazılan yerler, hafta sonu ilk görevi) bu aylarda uygulanır.</small></div>`+
-    `<label class="f">Kışın hafta sonu ilk görev güzergâhı<select data-s="weRoute"><option value="">Kural yok</option>${S.routes.map(r=>`<option value="${r.id}"${st.weRoute===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select><small>Hafta sonu / tatil günlerinin ilk gündüz görevi bu güzergâhta seyir görevi olur.</small></label>`+
-    `<label class="f">Bu görevde ağırlıklı yazılacak kod<select data-s="weCode"><option value="">Ağırlık yok</option>${[...new Set(S.codes.map(c=>c.code))].map(k=>`<option${st.weCode===k?' selected':''}>${esc(k)}</option>`).join('')}</select></label>`+
-    '<h3>Yük dengesi</h3>'+F('maxPeople','Görevde en çok kişi','0 yazarsanız timin tamamı göreve çıkar. Daha küçük bir sayıda otomatik planlama timden o ay en az yüklü olanları seçer (görev saati; gece ve hafta sonu görevleri daha ağır sayılır).')+
-    `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="fill"${st.fill?' checked':''}> Eksik kalan görevi başka timden tamamla<small style="margin-left:4px">İzin veya kısıt yüzünden görev “en az kişi” sayısının altına düşerse, o saatte boşta olan en az yüklü personel eklenir.</small></label>`;
-  {const L=[],st2=S.settings,T=x=>String(x).replace(':','.');
-    for(const c of S.codes){const b=`<b>${esc(c.code)}</b>${S.codes.filter(x=>x.code===c.code).length>1?` (${esc(tcase(c.desc).slice(0,40))})`:''}`;
-      if(c.from)L.push(`${b} yalnızca ${T(c.from)}’den sonra başlayan görevlere yazılır.`);
-      if(c.okul)L.push(`${b} yalnızca okul olan günlerde${c.night?'':', gündüz'} yazılır.`);
-      if(c.yer&&c.yer.length)L.push(`${b} yalnızca ${esc(c.yer.map(tcase).join(', '))} bölgesinde yazılır.`)}
-    for(const r of S.routes){const oc=r.only&&byId(S.codes,r.only);if(oc)L.push(`<b>${esc(tcase(r.name))}</b> noktasına yalnızca ${esc(oc.code)} yazılır.`)}
-    for(const [w,l] of [['wd','Hafta içi'],['we','Hafta sonu ve tatillerde']]){const h={...HDEF,...((st2.hours||{})[w]||{})};
-      L.push(`${l} gündüz görevleri <b>${T(h.dayEnd)}’de</b> biter, akşam görevleri <b>${T(h.eveStart)}’den sonra</b> başlar; arası genelde boş kalır. (${T(h.dayStart)}–${T(h.nightStart)} arasında başlayan görev gündüz sayılır.)`)}
-    const W=(st2.winter||[]).map(i=>AY[i]),kw=S.routes.filter(r=>r.kisWe);
-    if(W.length&&kw.length)L.push(`<b>Kış aylarında (${W.join(', ')})</b> ${esc(kw.map(r=>tcase(rparts(r.name).join('-'))).join('; '))} için yalnızca hafta sonu ve tatil günleri görev yazılır.`);
-    if(W.length&&hsRoute())L.push(`<b>Kış aylarında hafta sonu</b> ilk görev ${esc(tcase(hsRoute()))} seyir görevidir${st2.weCode?`; ağırlıklı olarak ${esc(st2.weCode)} yazılır`:''}.`);
-    $('#brules').innerHTML=L.map(x=>`<li>${x}</li>`).join('')}
+  renderRules();
   $('#heads').innerHTML='<h3 style="margin-top:0">Başlıklar</h3>'+`<label class="f">1. satır<input data-s="t1" value="${esc(st.t1)}"><small>{AY} ve {YIL} seçili aya göre yazılır.</small></label><label class="f">2. satır<input data-s="t2" value="${esc(st.t2)}"></label><label class="f">Bu ayın ilk sıra numarası<input type="number" min="1" id="seq" value="${esc(S.seq[mk()]||1)}"><small>S.NO sütunu bu sayıdan başlar.</small></label>`;
   $('#signs').innerHTML=st.signs.map((g,i)=>`<div class="box" data-sg="${i}">${['label','name','rank','pos'].map((k,j)=>`<label class="f">${['Başlık','Ad soyad','Rütbe','Görevi'][j]}<input data-k="${k}" value="${esc(g[k])}"></label>`).join('')}</div>`).join('');
 }
@@ -1023,7 +1098,7 @@ $('#ops').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if
 const tableEdit=(sel,arr,after)=>{$(sel).addEventListener('change',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const x=byId(arr(),tr.dataset.id),k=e.target.dataset.k;
   mutate(()=>{if(e.target.type==='checkbox'&&!after)x[k]=e.target.checked;else if(after&&after(x,k,e.target)){}else x[k]=e.target.type==='number'?Math.max(0,+e.target.value||0):norm(e.target.value)})})};
 tableEdit('#ktable',()=>S.codes);
-$('#ktable').addEventListener('click',e=>{const id=e.target.dataset.kedit;if(!id)return;const d=$('#kdlg');d.dataset.id=id;renderKdlg();d.showModal()});
+$('#ktable').addEventListener('click',e=>{if(!e.target.dataset.kgo)return;kSub='kod';renderRules();showTab('kural');scrollTo({top:0})});
 $('#kclose').onclick=$('#kok').onclick=()=>$('#kdlg').close();
 $('#kbody').addEventListener('change',e=>{const c=byId(S.codes,$('#kdlg').dataset.id);if(!c)return;const f=e.target.dataset.kf,y=e.target.dataset.ky;
   mutate(()=>{if(f==='from')c.from=e.target.value||'';else if(f)c[f]=e.target.checked;
@@ -1067,10 +1142,21 @@ $('#addp').onclick=()=>mutate(()=>S.people.push({id:uid(),name:'Yeni personel',r
 $('#addt').onclick=()=>mutate(()=>S.teams.push({id:uid(),name:'YENİ.J.TRF.TİMİ',members:[]}));
 $('#rot').addEventListener('click',e=>{const id=e.target.dataset.up;if(!id)return;mutate(()=>{const o=S.rotation.order,i=o.indexOf(id);if(i>0)[o[i-1],o[i]]=[o[i],o[i-1]]})});
 $('#rot').addEventListener('change',e=>{if(e.target.id==='anchor')mutate(()=>S.rotation.anchor=e.target.value)});
-$('#tpl').addEventListener('change',e=>{const s=e.target.closest('.slot');if(!s)return;mutate(()=>{S.tpl[s.dataset.t][s.dataset.r][+s.dataset.i][e.target.dataset.k]=e.target.value})});
-$('#tpl').addEventListener('click',e=>{const a=e.target.dataset.adds;if(a){const [t,r]=a.split('|');mutate(()=>S.tpl[t][r].push({s:'10:00',e:'12:00',mode:'sabit'}));return}
-  if(e.target.dataset.act==='rms'){const s=e.target.closest('.slot');mutate(()=>S.tpl[s.dataset.t][s.dataset.r].splice(+s.dataset.i,1))}});
-$('#rules').addEventListener('change',e=>{const hh=e.target.dataset.h;if(hh){const [w,k]=hh.split('|');return mutate(()=>{S.settings.hours??={};(S.settings.hours[w]??={})[k]=e.target.value||HDEF[k]})}const wm=e.target.dataset.wm;if(wm!=null)return mutate(()=>{const W=new Set(S.settings.winter||[]);e.target.checked?W.add(+wm):W.delete(+wm);S.settings.winter=[...W].sort((a,b)=>a-b)});const k=e.target.dataset.s;if(k)mutate(()=>S.settings[k]=e.target.type==='checkbox'?e.target.checked:e.target.type==='number'?Math.max(0,+e.target.value||0):e.target.value)});
+$('#tpl').addEventListener('change',e=>{const s=e.target.closest('.slot');if(!s)return;mutate(()=>{S.tpl[tsea()][s.dataset.t][s.dataset.r][+s.dataset.i][e.target.dataset.k]=e.target.value})});
+$('#tpl').addEventListener('click',e=>{const a=e.target.dataset.adds;if(a){const [t,r]=a.split('|');mutate(()=>S.tpl[tsea()][t][r].push({s:'10:00',e:'12:00',mode:'sabit'}));return}
+  if(e.target.dataset.act==='rms'){const s=e.target.closest('.slot');mutate(()=>S.tpl[tsea()][s.dataset.t][s.dataset.r].splice(+s.dataset.i,1))}});
+$('#seatabs').addEventListener('click',e=>{const k=e.target.dataset.sea;if(k){tplSea=k;renderTpl()}});
+$('#v-saat').addEventListener('change',e=>{const hh=e.target.dataset.h,wm=e.target.dataset.wm;
+  if(hh){const [w,k]=hh.split('|'),z=tsea();mutate(()=>{const H=S.settings.hours??={};((H[z]??={})[w]??={})[k]=e.target.value||HDEF[k]})}
+  else if(wm!=null)mutate(()=>{const W=new Set(S.settings.winter||[]);e.target.checked?W.add(+wm):W.delete(+wm);S.settings.winter=[...W].sort((a,b)=>a-b)})});
+$('#knav').addEventListener('click',e=>{const b=e.target.closest('[data-ksub]');if(b){kSub=b.dataset.ksub;renderRules()}});
+$('#anav').addEventListener('click',e=>{const b=e.target.closest('[data-asub]');if(!b)return;document.querySelectorAll('#anav [data-asub]').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('[data-apane]').forEach(x=>x.hidden=x.dataset.apane!==b.dataset.asub)});
+$('#kpane').addEventListener('click',e=>{const id=e.target.dataset.kedit;if(!id)return;const d=$('#kdlg');d.dataset.id=id;renderKdlg();d.showModal()});
+$('#kpane').addEventListener('change',e=>{const g=e.target.dataset.ro,kf=e.target.dataset.kf,rk=e.target.dataset.rk;
+  if(g)return mutate(()=>{(S.settings.ruleOn??={})[g]=e.target.checked});
+  if(kf){const c=byId(S.codes,e.target.closest('[data-kid]').dataset.kid);if(c)mutate(()=>{c[kf]=e.target.type==='checkbox'?e.target.checked:(e.target.value||'')});return}
+  if(rk){const r=byId(S.routes,e.target.closest('[data-rid]').dataset.rid);if(r)mutate(()=>{r[rk]=e.target.type==='checkbox'?e.target.checked:e.target.value});return}});
+$('#kpane').addEventListener('change',e=>{const k=e.target.dataset.s;if(k)mutate(()=>S.settings[k]=e.target.type==='checkbox'?e.target.checked:e.target.type==='number'?Math.max(0,+e.target.value||0):e.target.value)});
 $('#heads').addEventListener('change',e=>{if(e.target.id==='seq')return mutate(()=>S.seq[mk()]=Math.max(1,+e.target.value||1));const k=e.target.dataset.s;if(k)mutate(()=>S.settings[k]=e.target.value)});
 $('#signs').addEventListener('change',e=>{const b=e.target.closest('[data-sg]');if(b)mutate(()=>S.settings.signs[+b.dataset.sg][e.target.dataset.k]=e.target.value)});
 
