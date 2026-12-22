@@ -57,6 +57,7 @@ nav.tabs button[aria-selected=true]{border-bottom-color:var(--ink);font-weight:8
 .strip button small{font-size:11px;font-weight:600;color:var(--mut)}
 .strip button .tm{font-size:11px;font-weight:800;padding:1px 5px;border-radius:5px;color:#fff;margin-top:3px}
 .strip button.we{background:var(--we)}.strip button.hol{background:var(--hol)}
+.strip button .sc{position:absolute;top:4px;left:4px;font-size:9px;font-weight:800;line-height:1;padding:2px 3px;border-radius:4px;background:var(--amber);color:#000}
 .strip button.sel{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
 .strip button .dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--red)}
 .strip button .dot.w{background:var(--amber)}
@@ -240,7 +241,7 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
   <section class="view on" id="v-gun">
     <div class="strip" id="strip"></div>
     <div class="dayhead"><div><h2 id="dtitle"></h2><div class="meta" id="dmeta"></div></div>
-      <div class="acts"><button id="addop">+ Görev ekle</button><button id="dgen">Günü şablondan oluştur</button><button id="dhol">Tatil işaretle</button><button id="dcopy">Günü kopyala…</button><button id="dclr">Günü temizle</button></div></div>
+      <div class="acts"><button id="addop">+ Görev ekle</button><button id="dgen">Günü şablondan oluştur</button><button id="dhol">Tatil işaretle</button><button id="dshol" title="Okullar tatil: yalnızca K-11 yazılmaz, gün normal planlanır">Okul tatili</button><button id="dcopy">Günü kopyala…</button><button id="dclr">Günü temizle</button></div></div>
     <div id="copybox" hidden class="box" style="margin-bottom:12px"><label class="f">Bu günün görevleri hangi günlere kopyalansın?<input id="copyto" placeholder="örn. 8, 15, 22-24"><small>Hedef günlerdeki mevcut görevler silinmez, üstüne eklenir.</small></label><div class="acts"><button class="pri" id="copygo">Kopyala</button><button id="copyno">Vazgeç</button></div></div>
     <div class="ops" id="ops"></div>
     <h2>Ayın kural kontrolü</h2>
@@ -369,7 +370,7 @@ function seed(){
     rotation:{order:teams.filter(t=>t.rot).map(t=>t.id),anchor:'2026-12-01'},
     tpl:{wd:{prev:[sl('00:15','01:30','seyir')],duty:[sl('08:00','10:00'),sl('10:15','12:15'),sl('14:00','16:00'),sl('16:15','18:00'),sl('22:00','23:59','seyir')],sup:[sl('08:30','10:00'),sl('14:00','16:00')]},
          we:{prev:[sl('00:15','02:00','seyir')],duty:[sl('13:00','14:30'),sl('14:45','16:15'),sl('16:30','18:00'),sl('21:00','22:00'),sl('22:00','23:59','seyir')],sup:[]}},
-    plan:{},seq:{},hol:{},kv:1};
+    plan:{},seq:{},hol:{},shol:{},kv:1};
 }
 let S=null;
 try{S=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
@@ -391,7 +392,7 @@ function migrate(D){const P=n=>String(n).padStart(2,'0');D.settings.maxPeople??=
       const a=m(s.s),b=m(s.e);
       if(a>=1080&&a<1260){const L=(b>a?b:b+1440)-a;s.s='21:00';s.e=s.e==='23:59'?'23:59':(()=>{const e=Math.min(1260+L,1439);return String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0')})()}
       else if(a<1080&&a>=420&&b>1080)s.e='18:00'}}
-  D.kv=1;
+  D.kv=1;D.shol??={};
   return D}
 migrate(S);
 let storeOk=true;try{localStorage.setItem(SKEY+'-t','1');localStorage.removeItem(SKEY+'-t')}catch(e){storeOk=false}
@@ -405,6 +406,7 @@ const mk=(y=S.y,m=S.m)=>{const d=new Date(y,m,1);return d.getFullYear()+'-'+Stri
 const ndays=(y=S.y,m=S.m)=>new Date(y,m+1,0).getDate();
 const wday=d=>new Date(S.y,S.m,d).getDay();
 const isHol=d=>(S.hol[mk()]||[]).includes(d);
+const isShol=d=>((S.shol||{})[mk()]||[]).includes(d);
 const isWe=d=>{const w=wday(d);return w===0||w===6};
 const offDay=d=>isWe(d)||isHol(d);
 const min=t=>{const m=String(t||'').match(/^(\d{1,2})[:.](\d{2})$/);return m?+m[1]*60+ +m[2]:NaN};
@@ -479,6 +481,7 @@ function codeBlock(c,o){const k=cn(c),s=min(o.s);
   if(isCengelli(o.route)&&k!=='K1')return 'Çengelli yol ayrımına yalnızca K-1 yazılır';
   if(k==='K4A'&&!(s>=1200||s<min(S.settings.dayStart)))return 'K-4/A yalnızca 20.00’den sonra başlayan görevlere yazılır';
   if(k==='K11'){if(offDay(o.d))return 'K-11 yalnızca okul olan günlerde (hafta içi) yazılır';
+    if(isShol(o.d))return 'K-11 okul tatilinde yazılmaz';
     if(gg(o)!=='GÜNDÜZ')return 'K-11 yalnızca gündüz görevlerine yazılır';
     if(!routeOkFor(o.route,K11_YER))return 'K-11 yalnızca Mürefte, Hoşköy, Eriklice, İstiklal ve Camikebir mahallelerinde yazılır'}
   return ''}
@@ -624,14 +627,15 @@ function render(){
 function renderDay(iss){
   const n=ndays(),byDay={};iss.forEach(i=>{if(i.d)(byDay[i.d]??=new Set()).add(i.lvl)});
   let h='';for(let d=1;d<=n;d++){const N=nightTeam(d),c=dayOps(d).length,lv=byDay[d];
-    h+=`<button data-d="${d}" class="${d===S.day?'sel ':''}${isHol(d)?'hol':isWe(d)?'we':''}" title="${c} görev${N?' · nöbetçi '+esc(N.name):''}">${lv?`<span class="dot${lv.has('e')?'':' w'}"></span>`:''}<b>${d}</b><small>${GN[wday(d)]} · ${c}</small>${N?`<span class="tm" style="background:${tcolor(N)}">${esc(tshort(N))}</span>`:''}</button>`}
+    h+=`<button data-d="${d}" class="${d===S.day?'sel ':''}${isHol(d)?'hol':isWe(d)?'we':''}" title="${c} görev${N?' · nöbetçi '+esc(N.name):''}">${lv?`<span class="dot${lv.has('e')?'':' w'}"></span>`:''}${isShol(d)?'<span class="sc" title="Okul tatili">OT</span>':''}<b>${d}</b><small>${GN[wday(d)]} · ${c}</small>${N?`<span class="tm" style="background:${tcolor(N)}">${esc(tshort(N))}</span>`:''}</button>`}
   $('#strip').innerHTML=h;
   {const st=$('#strip'),sb=st.querySelector('.sel');if(sb&&renderDay.last!==mk()+S.day){renderDay.last=mk()+S.day;st.scrollLeft=Math.max(0,sb.offsetLeft-st.clientWidth/2+sb.offsetWidth/2)}}
   const d=S.day,N=nightTeam(d);
-  $('#dtitle').textContent=`${d} ${AY[S.m]} ${S.y} ${GNU[wday(d)]}${isHol(d)?' · resmî tatil':''}`;
+  $('#dtitle').textContent=`${d} ${AY[S.m]} ${S.y} ${GNU[wday(d)]}${isHol(d)?' · resmî tatil':''}${isShol(d)?' · okul tatili':''}`;
   const L=dayOps(d),hrs=L.reduce((a,o)=>a+durH(o),0);
   $('#dmeta').textContent=`${L.length} görev · ${hrs.toLocaleString('tr',{maximumFractionDigits:1})} saat · nöbetçi tim: ${N?N.name:'belirlenmedi'}${offDay(d)?' · hafta sonu/tatil şablonu':''}`;
   $('#dhol').textContent=isHol(d)?'Tatili kaldır':'Tatil işaretle';
+  $('#dshol').textContent=isShol(d)?'Okul tatilini kaldır':'Okul tatili';
   const im={};iss.forEach(i=>{if(i.op)(im[i.op]??=[]).push(i)});
   const lmc={},pOpts=sel=>`<option value="">— personel —</option>`+S.people.filter(p=>!p.off||p.id===sel).map(p=>{const lt=(lmc[p.id]??=leaveMap(p))[d];
     return `<option value="${p.id}"${p.id===sel?' selected':''}>${esc(p.name)} (${esc(p.rank)})${p.off?' · pasif':''}${lt?' · '+esc(ltn(lt)):''}</option>`}).join('');
@@ -874,6 +878,7 @@ $('#addop').onclick=()=>mutate(()=>{const L=dayOps(S.day),last=L[L.length-1];con
   const t=nightTeam(S.day);ops().push({id:uid(),d:S.day,team:t?t.id:'',s:hm(s),e:hm(Math.min(s+120,1439)),mode:'SABİT KONTROL',gg:'oto',route:'',mem:tmem(t).filter(p=>!leaves(p).has(S.day)).map(p=>({p:p.id,c:''}))})});
 $('#dclr').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Emin misiniz?';b.style.color='var(--red)';setTimeout(()=>{delete b.dataset.sure;b.textContent='Günü temizle';b.style.color=''},3000);return}
   mutate(()=>{S.plan[mk()]=ops().filter(o=>o.d!==S.day)});toast('Gün temizlendi (Geri al ile geri getirilebilir)')};
+$('#dshol').onclick=()=>mutate(()=>{const k=mk();S.shol??={};S.shol[k]??=[];const i=S.shol[k].indexOf(S.day);i<0?S.shol[k].push(S.day):S.shol[k].splice(i,1)});
 $('#dhol').onclick=()=>mutate(()=>{const k=mk();S.hol[k]??=[];const i=S.hol[k].indexOf(S.day);i<0?S.hol[k].push(S.day):S.hol[k].splice(i,1)});
 $('#dcopy').onclick=()=>{$('#copybox').hidden=false;$('#copyto').focus()};
 $('#copyno').onclick=()=>$('#copybox').hidden=true;
