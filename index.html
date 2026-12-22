@@ -143,6 +143,7 @@ table{border-collapse:collapse;font-size:14px}
 .box label.f small{font-weight:400;color:var(--mut);font-size:13px}
 .note{color:var(--mut);font-size:14px;margin:6px 0 0}
 .brules{margin:0;padding-left:20px;display:grid;gap:8px}
+.htab{border-collapse:collapse;margin:4px 0 6px}.htab th,.htab td{padding:4px 8px 4px 0;text-align:left}.htab th{font-weight:600;font-size:14px}.htab input{min-height:38px}
 .kx{font-size:13px;color:var(--mut);max-width:260px;margin-bottom:4px}.mut{color:var(--mut)}
 .kyer{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px}
 .kyer label{display:flex;gap:6px;align-items:center;font-size:14px}
@@ -432,7 +433,19 @@ function defRules(D,codes,routes){const U=s=>String(s??'').toLocaleUpperCase('tr
     if(k==='K4A'&&!c.from)c.from='20:00';
     if(k==='K11'&&c.yer==null){c.yer=['MÜREFTE','HOŞKÖY','ERİKLİCE','İSTİKLAL','CAMİKEBİR'];c.okul=true;c.night=false;c.we=false}}
   const k1=(D.codes||[]).find(c=>C(c)==='K1');
-  for(const r of routes){if(U(r.name).includes('CENGELLI')&&k1&&r.only==null)r.only=k1.id;if(U(r.name).includes('UCMAKDERE')&&r.kisWe==null)r.kisWe=true}}
+  for(const r of routes){if(U(r.name).includes('CENGELLI YOL AYRIMI')&&k1&&r.only==null)r.only=k1.id;if(U(r.name).includes('UCMAKDERE')&&r.kisWe==null)r.kisWe=true}}
+// güzergâh adlarındaki yazım hatalarını düzelt (Excel’den gelen adlar için de kullanılır)
+function fixRoute(n){let s=String(n??'').toLocaleUpperCase('tr').replace(/\s+/g,' ').trim();if(!s)return s;
+  s=s.replace(/\bERİKLCE\b/g,'ERİKLİCE').replace(/\bUCMAKDERE\b/g,'UÇMAKDERE').replace(/\bCAMIKEBIR\b/g,'CAMİKEBİR')
+   .replace(/-\s+MAHALLESİ/g,' MAHALLESİ').replace(/^ŞARKÖY\s*-\s*/,'ŞARKÖY- ').replace(/^ŞARKÖY\s+(?=[^-\s])/,'ŞARKÖY- ');
+  if(!/^ŞARKÖY/.test(s)&&/ MAHALLESİ$/.test(s))s='ŞARKÖY- '+s;
+  return s}
+// aynı ada düşen güzergâhları birleştir, plandaki adları güncelle
+function fixRoutes(D){const by={},keep=[],ren={};
+  for(const r of D.routes||[]){const nw=fixRoute(r.name);if(nw!==r.name)ren[r.name]=nw;
+    const k=by[nw];if(k){if(r.only&&!k.only)k.only=r.only;if(r.kisWe)k.kisWe=true;if(D.settings.weRoute===r.id)D.settings.weRoute=k.id}
+    else{r.name=nw;by[nw]=r;keep.push(r)}}
+  D.routes=keep;for(const m in D.plan||{})for(const o of D.plan[m])if(ren[o.route])o.route=ren[o.route];return Object.keys(ren).length}
 function migrate(D){const P=n=>String(n).padStart(2,'0');D.settings.maxPeople??=0;D.settings.fill??=true;
   for(const p of D.people||[]){
     if(!Array.isArray(p.lv)){p.lv=[];
@@ -459,6 +472,13 @@ function migrate(D){const P=n=>String(n).padStart(2,'0');D.settings.maxPeople??=
       if(!r){r={id:uid(),name:'ŞARKÖY- ERİKLİCE-AŞAĞIKALAMIŞ-MÜREFTE-HOŞKÖY-UÇMAKDERE MAHALLESİ',type:'seyir',kisWe:true};(D.routes??=[]).push(r)}
       st.weRoute=r.id}
     D.kv=2}
+  if(D.kv<3){fixRoutes(D);D.kv=3}
+  if(D.kv<4){const st=D.settings,U=s=>String(s??'').toLocaleUpperCase('tr');
+    const h={dayStart:st.dayStart||'07:00',nightStart:st.nightStart||'17:30',dayEnd:st.dayEnd||'18:00',eveStart:st.eveStart||'21:00'};
+    st.hours??={wd:{...h},we:{...h}};
+    const k1=(D.codes||[]).find(c=>U(c.code).replace(/[^A-Z0-9]/g,'')==='K1');
+    for(const r of D.routes||[])if(k1&&r.only===k1.id&&U(r.name).includes('ÇENGELLİ')&&!U(r.name).includes('YOL AYRIMI'))delete r.only;
+    D.kv=4}
   return D}
 migrate(S);
 let storeOk=true;try{localStorage.setItem(SKEY+'-t','1');localStorage.removeItem(SKEY+'-t')}catch(e){storeOk=false}
@@ -479,7 +499,11 @@ const min=t=>{const m=String(t||'').match(/^(\d{1,2})[:.](\d{2})$/);return m?+m[
 const hm=x=>{x=((Math.round(x)%1440)+1440)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
 const span=o=>{const s=min(o.s);let e=min(o.e);if(isNaN(s)||isNaN(e))return null;if(e<=s)e+=1440;return [s,e]};
 const durH=o=>{const p=span(o);return p?(p[1]-p[0])/60:0};
-const gg=o=>o.gg&&o.gg!=='oto'?o.gg:((()=>{const s=min(o.s);return s>=min(S.settings.dayStart)&&s<min(S.settings.nightStart)?'GÜNDÜZ':'GECE'})());
+// gün türüne göre saatler (hafta içi / hafta sonu-tatil)
+const HDEF={dayStart:'07:00',nightStart:'17:30',dayEnd:'18:00',eveStart:'21:00'};
+const hrs=d=>({...HDEF,...((S.settings.hours||{})[offDay(d)?'we':'wd']||{})});
+const hmin=(d,k)=>{const v=min(hrs(d)[k]);return isNaN(v)?min(HDEF[k]):v};
+const gg=o=>o.gg&&o.gg!=='oto'?o.gg:((()=>{const s=min(o.s);return s>=hmin(o.d,'dayStart')&&s<hmin(o.d,'nightStart')?'GÜNDÜZ':'GECE'})());
 const ops=(k=mk())=>S.plan[k]||(S.plan[k]=[]);
 const dayOps=d=>ops().filter(o=>o.d===d).sort((a,b)=>(min(a.s)||0)-(min(b.s)||0));
 const byId=(arr,id)=>arr.find(x=>x.id===id);
@@ -543,11 +567,11 @@ const isWinter=(m=S.m)=>(S.settings.winter||[]).includes(m);
 const hsRoute=()=>{const r=byId(S.routes,S.settings.weRoute);return r?r.name:''};
 const isHsSeyir=r=>!!r&&r===hsRoute();
 const onlyCode=r=>{const x=routeObj(r);return x&&x.only?byId(S.codes,x.only):null};
-const qa=()=>min(S.settings.dayEnd)||1080,qb=()=>min(S.settings.eveStart)||1260;
+const qa=d=>hmin(d,'dayEnd'),qb=d=>hmin(d,'eveStart');
 // bu K kodu bu göreve yazılabilir mi; yazılamıyorsa nedeni
 function codeBlock(c,o){if(!c)return '';const s=min(o.s),oc=onlyCode(o.route);
   if(oc&&cn(c)!==cn(oc))return `${tcase(o.route)} noktasına yalnızca ${oc.code} yazılır`;
-  if(c.from&&s<min(c.from)&&s>=min(S.settings.dayStart))return `${c.code} yalnızca ${c.from.replace(':','.')}’den sonra başlayan görevlere yazılır`;
+  if(c.from&&s<min(c.from)&&s>=hmin(o.d,'dayStart'))return `${c.code} yalnızca ${c.from.replace(':','.')}’den sonra başlayan görevlere yazılır`;
   if(c.okul&&offDay(o.d))return `${c.code} yalnızca okul olan günlerde (hafta içi) yazılır`;
   if(c.okul&&isShol(o.d))return `${c.code} okul tatilinde yazılmaz`;
   if(c.yer&&c.yer.length&&!routeOkFor(o.route,c.yer))return `${c.code} yalnızca ${c.yer.map(tcase).join(', ')} bölgesinde yazılır`;
@@ -555,7 +579,7 @@ function codeBlock(c,o){if(!c)return '';const s=min(o.s),oc=onlyCode(o.route);
 // bu güzergâh bu güne yazılabilir mi
 const routeBlock=(r,d)=>{const x=routeObj(r);return x&&x.kisWe&&isWinter()&&!offDay(d)?`Kış aylarında ${tcase(r)} için yalnızca hafta sonu görev yazılır`:''};
 // gündüz bitişi ile akşam başlangıcı arası boş kalmalı
-const inQuiet=o=>{const sp=span(o);return sp&&sp[0]<qb()&&sp[1]>qa()&&sp[0]<1440};
+const inQuiet=o=>{const sp=span(o);return sp&&sp[0]<qb(o.d)&&sp[1]>qa(o.d)&&sp[0]<1440};
 
 /* ---------- kural kontrolü ---------- */
 function check(){
@@ -568,7 +592,7 @@ function check(){
     if(!o.route)add('w',o.d,o,'Güzergâh / sabit nokta yazılmamış');
     if(o.mem.length<st.minPeople)add('w',o.d,o,`Görevde ${o.mem.length} kişi var (en az ${st.minPeople})`);
     {const rb=routeBlock(o.route,o.d);if(rb)add('e',o.d,o,rb)}
-    if(inQuiet(o))add('w',o.d,o,`${st.dayEnd}–${st.eveStart} arası genelde boş kalmalı (gündüz görevi ${st.dayEnd}’de bitsin, akşam görevi ${st.eveStart}’den sonra başlasın)`);
+    if(inQuiet(o)){const h=hrs(o.d);add('w',o.d,o,`${h.dayEnd}–${h.eveStart} arası genelde boş kalmalı (gündüz görevi ${h.dayEnd}’de bitsin, akşam görevi ${h.eveStart}’den sonra başlasın)`)}
     {const cb=new Set();for(const m of o.mem){const b=codeBlock(byId(S.codes,m.c),o);if(byId(S.codes,m.c)&&b)cb.add(b)}cb.forEach(b=>add('e',o.d,o,b))}
     const seen=new Set();
     for(const m of o.mem){const p=byId(S.people,m.p);if(!p){add('e',o.d,o,'Personel seçilmemiş');continue}
@@ -596,7 +620,7 @@ function check(){
     if(pl.maxN&&l.n>pl.maxN)add('w',null,null,`${p.name}: bu ay ${l.n} görev (kişiye konan sınır ${pl.maxN})`);
     if(pl.maxH&&l.h>pl.maxH+1e-9)add('w',null,null,`${p.name}: bu ay ${nf(l.h,1)} saat görev (kişiye konan sınır ${pl.maxH})`)}
   for(let d=1;d<=n;d++)if(!dayOps(d).length)add('w',d,null,`${d} ${AY[S.m]} ${GNU[wday(d)]}: hiç görev yok`);
-  if(isWinter()&&hsRoute())for(let d=1;d<=n;d++){if(!offDay(d))continue;const f=dayOps(d).filter(o=>min(o.s)>=min(st.dayStart))[0];
+  if(isWinter()&&hsRoute())for(let d=1;d<=n;d++){if(!offDay(d))continue;const f=dayOps(d).filter(o=>min(o.s)>=hmin(d,'dayStart'))[0];
     if(f&&!isHsSeyir(f.route))add('w',d,f,`Kışın hafta sonu ilk görev ${tcase(hsRoute())} seyir görevi olmalı`)}
   return out;
 }
@@ -623,12 +647,12 @@ function genDay(d,used,ru){
   const sup=S.rotation.order.map(team).filter(t=>t&&t!==N&&t!==P);
   const jobs=[];if(P)tp.prev.forEach(s=>jobs.push([P,s]));if(N)tp.duty.forEach(s=>jobs.push([N,s]));sup.forEach(t=>tp.sup.forEach(s=>jobs.push([t,s])));
   let made=0;const le={};
-  const hs=offDay(d)&&isWinter()&&N&&hsRoute()?tp.duty.filter(s=>min(s.s)>=min(S.settings.dayStart)).sort((a,b)=>min(a.s)-min(b.s))[0]:null;
+  const hs=offDay(d)&&isWinter()&&N&&hsRoute()?tp.duty.filter(s=>min(s.s)>=hmin(d,'dayStart')).sort((a,b)=>min(a.s)-min(b.s))[0]:null;
   for(const [t,sl] of jobs){
     if(!tmem(t).length)continue;
     let s=min(sl.s),e=min(sl.e);
     const lim=(le[t.id]??-1e9)+S.settings.minGap;
-    const A=qa(),B=qb(),q=(a,b)=>a<B&&b>A&&!(s<B&&e>A);
+    const A=qa(d),B=qb(d),q=(a,b)=>a<B&&b>A&&!(s<B&&e>A);
     if(S.settings.jitter&&s>0){const J=[-15,0,15,0].sort(()=>Math.random()-.5);const j=J.find(j=>s+j>=0&&e+j<=1439&&s+j>=lim&&!q(s+j,e+j)&&!(min(sl.s)>=B&&s+j<B));if(j!=null)s+=j,e+=j}
     if(s<lim){const L=e-s;s=lim;e=Math.min(1439,s+L)}
     const o={id:uid(),d,team:t.id,s:hm(s),e:sl.e==='23:59'?'23:59':hm(e),mode:sl.mode==='seyir'?'SEYİR H.KONTROL':'SABİT KONTROL',gg:'oto',route:'',mem:[]};
@@ -653,7 +677,7 @@ function copyPrev(){
       if(!c.length){made+=genDay(d,used,ru);fb++;continue}
       c[0].used++;
       const srcD=byPd[c[0].pd].slice().sort((a,b)=>(min(a.s)||0)-(min(b.s)||0));
-      const first=off&&isWinter()&&hsRoute()?srcD.find(x=>min(x.s)>=min(S.settings.dayStart)):null;
+      const first=off&&isWinter()&&hsRoute()?srcD.find(x=>min(x.s)>=hmin(d,'dayStart')):null;
       for(const so of srcD){
         const o={id:uid(),d,team:so.team,s:so.s,e:so.e,mode:so.mode,gg:so.gg,route:so.route,mem:[]},t=team(so.team);
         if(so===first){o.mode='SEYİR H.KONTROL';o.route=hsRoute()}
@@ -852,10 +876,13 @@ function renderTpl(){
 function renderSettings(){
   const st=S.settings;
   const F=(k,l,s,t='number')=>`<label class="f">${l}<input type="${t}" data-s="${k}" value="${esc(st[k])}"${t==='number'?' min="0"':''}><small>${s}</small></label>`;
-  $('#rules').innerHTML='<h3 style="margin-top:0">Planlama kuralları</h3>'+F('minPeople','Görevde en az kişi','Daha az kişili görevler uyarı verir.')+F('maxPerDay','Kişi başı günlük en çok görev','Bir personelin aynı gün çıkabileceği görev sayısı.')+F('minGap','Görevler arası en az ara (dakika)','Aynı kişinin iki görevi arasında bırakılacak süre. Çakışma her zaman hatadır.')+F('dayStart','Gündüz başlangıcı','Bu saatten sonra başlayan görev GÜNDÜZ sayılır.','time')+F('nightStart','Gece başlangıcı','Bu saatten sonra başlayan görev GECE sayılır. Her görevde elle değiştirilebilir.','time')+
+  $('#rules').innerHTML='<h3 style="margin-top:0">Planlama kuralları</h3>'+F('minPeople','Görevde en az kişi','Daha az kişili görevler uyarı verir.')+F('maxPerDay','Kişi başı günlük en çok görev','Bir personelin aynı gün çıkabileceği görev sayısı.')+F('minGap','Görevler arası en az ara (dakika)','Aynı kişinin iki görevi arasında bırakılacak süre. Çakışma her zaman hatadır.')+
     `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="sameCode"${st.sameCode?' checked':''}> Bir görevde timin tamamına aynı K kodu<small style="margin-left:4px">Excel’de DÜŞÜNCELER hücresi tim boyunca birleşir. Kapalıyken her kişiye ayrı kod verilir.</small></label>`+
     `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="jitter"${st.jitter?' checked':''}> Otomatik planda saatleri ±15 dk kaydır<small style="margin-left:4px">Görev saatleri her gün aynı olmasın diye.</small></label>`+
-    '<h3>Saatler ve kış ayları</h3>'+F('dayEnd','Gündüz görevlerinin en geç bitişi','Gündüz görevleri bu saatte biter.','time')+F('eveStart','Akşam görevlerinin en erken başlangıcı','Bu iki saat arası genelde boş kalır.','time')+
+    '<h3>Saatler</h3>'+(()=>{const H=st.hours||{},R=[['dayStart','Gündüz başlangıcı'],['nightStart','Gece başlangıcı'],['dayEnd','Gündüz görevleri en geç biter'],['eveStart','Akşam görevleri en erken başlar']];
+      return `<table class="htab"><tr><th></th><th>Hafta içi</th><th>Hafta sonu / tatil</th></tr>${R.map(([k,l])=>`<tr><th scope="row">${l}</th>${['wd','we'].map(w=>`<td><input type="time" data-h="${w}|${k}" value="${esc((H[w]||{})[k]||HDEF[k])}" aria-label="${l} – ${w==='wd'?'hafta içi':'hafta sonu'}"></td>`).join('')}</tr>`).join('')}</table>
+      <small class="note" style="display:block;margin-bottom:12px">Gündüz başlangıcı ile gece başlangıcı arasında başlayan görev GÜNDÜZ, diğerleri GECE sayılır (her görevde elle değiştirilebilir). Gündüz görevlerinin bitişi ile akşam görevlerinin başlangıcı arası genelde boş kalır. Görevlerin saatlerini <b>Şablon ve güzergâhlar</b> sekmesinden değiştirirsiniz.</small>`})()+
+    '<h3>Kış kuralları</h3>'+
     `<div class="f"><span>Kış ayları</span><div class="acts" style="gap:4px 12px;margin-top:4px">${AY.map((a,i)=>`<label style="display:flex;gap:5px;align-items:center;font-weight:400"><input type="checkbox" data-wm="${i}"${(st.winter||[]).includes(i)?' checked':''}> ${a}</label>`).join('')}</div><small>Kış kuralları (kışın yalnızca hafta sonu yazılan yerler, hafta sonu ilk görevi) bu aylarda uygulanır.</small></div>`+
     `<label class="f">Kışın hafta sonu ilk görev güzergâhı<select data-s="weRoute"><option value="">Kural yok</option>${S.routes.map(r=>`<option value="${r.id}"${st.weRoute===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select><small>Hafta sonu / tatil günlerinin ilk gündüz görevi bu güzergâhta seyir görevi olur.</small></label>`+
     `<label class="f">Bu görevde ağırlıklı yazılacak kod<select data-s="weCode"><option value="">Ağırlık yok</option>${[...new Set(S.codes.map(c=>c.code))].map(k=>`<option${st.weCode===k?' selected':''}>${esc(k)}</option>`).join('')}</select></label>`+
@@ -867,7 +894,8 @@ function renderSettings(){
       if(c.okul)L.push(`${b} yalnızca okul olan günlerde${c.night?'':', gündüz'} yazılır.`);
       if(c.yer&&c.yer.length)L.push(`${b} yalnızca ${esc(c.yer.map(tcase).join(', '))} bölgesinde yazılır.`)}
     for(const r of S.routes){const oc=r.only&&byId(S.codes,r.only);if(oc)L.push(`<b>${esc(tcase(r.name))}</b> noktasına yalnızca ${esc(oc.code)} yazılır.`)}
-    L.push(`Gündüz görevleri <b>${T(st2.dayEnd)}’de</b> biter; akşam görevleri <b>${T(st2.eveStart)}’den sonra</b> başlar. Arası genelde boş kalır.`);
+    for(const [w,l] of [['wd','Hafta içi'],['we','Hafta sonu ve tatillerde']]){const h={...HDEF,...((st2.hours||{})[w]||{})};
+      L.push(`${l} gündüz görevleri <b>${T(h.dayEnd)}’de</b> biter, akşam görevleri <b>${T(h.eveStart)}’den sonra</b> başlar; arası genelde boş kalır. (${T(h.dayStart)}–${T(h.nightStart)} arasında başlayan görev gündüz sayılır.)`)}
     const W=(st2.winter||[]).map(i=>AY[i]),kw=S.routes.filter(r=>r.kisWe);
     if(W.length&&kw.length)L.push(`<b>Kış aylarında (${W.join(', ')})</b> ${esc(kw.map(r=>tcase(rparts(r.name).join('-'))).join('; '))} için yalnızca hafta sonu ve tatil günleri görev yazılır.`);
     if(W.length&&hsRoute())L.push(`<b>Kış aylarında hafta sonu</b> ilk görev ${esc(tcase(hsRoute()))} seyir görevidir${st2.weCode?`; ağırlıklı olarak ${esc(st2.weCode)} yazılır`:''}.`);
@@ -1042,7 +1070,7 @@ $('#rot').addEventListener('change',e=>{if(e.target.id==='anchor')mutate(()=>S.r
 $('#tpl').addEventListener('change',e=>{const s=e.target.closest('.slot');if(!s)return;mutate(()=>{S.tpl[s.dataset.t][s.dataset.r][+s.dataset.i][e.target.dataset.k]=e.target.value})});
 $('#tpl').addEventListener('click',e=>{const a=e.target.dataset.adds;if(a){const [t,r]=a.split('|');mutate(()=>S.tpl[t][r].push({s:'10:00',e:'12:00',mode:'sabit'}));return}
   if(e.target.dataset.act==='rms'){const s=e.target.closest('.slot');mutate(()=>S.tpl[s.dataset.t][s.dataset.r].splice(+s.dataset.i,1))}});
-$('#rules').addEventListener('change',e=>{const wm=e.target.dataset.wm;if(wm!=null)return mutate(()=>{const W=new Set(S.settings.winter||[]);e.target.checked?W.add(+wm):W.delete(+wm);S.settings.winter=[...W].sort((a,b)=>a-b)});const k=e.target.dataset.s;if(k)mutate(()=>S.settings[k]=e.target.type==='checkbox'?e.target.checked:e.target.type==='number'?Math.max(0,+e.target.value||0):e.target.value)});
+$('#rules').addEventListener('change',e=>{const hh=e.target.dataset.h;if(hh){const [w,k]=hh.split('|');return mutate(()=>{S.settings.hours??={};(S.settings.hours[w]??={})[k]=e.target.value||HDEF[k]})}const wm=e.target.dataset.wm;if(wm!=null)return mutate(()=>{const W=new Set(S.settings.winter||[]);e.target.checked?W.add(+wm):W.delete(+wm);S.settings.winter=[...W].sort((a,b)=>a-b)});const k=e.target.dataset.s;if(k)mutate(()=>S.settings[k]=e.target.type==='checkbox'?e.target.checked:e.target.type==='number'?Math.max(0,+e.target.value||0):e.target.value)});
 $('#heads').addEventListener('change',e=>{if(e.target.id==='seq')return mutate(()=>S.seq[mk()]=Math.max(1,+e.target.value||1));const k=e.target.dataset.s;if(k)mutate(()=>S.settings[k]=e.target.value)});
 $('#signs').addEventListener('change',e=>{const b=e.target.closest('[data-sg]');if(b)mutate(()=>S.settings.signs[+b.dataset.sg][e.target.dataset.k]=e.target.value)});
 
@@ -1090,7 +1118,7 @@ function applyImport(x){
   const plan=[];let nP=0,nC=0,nR=0;const newC=[],newR=[];
   for(const b of x.blocks.filter(b=>b.y===y&&b.m===m)){
     let t=T[key(b.team)];if(!t&&b.team){t={id:uid(),name:b.team,members:[]};S.teams.push(t);T[key(b.team)]=t}
-    let rn=b.route;if(rn){const r=RT[key(rn)];if(r)rn=r.name;else{const nr={id:uid(),name:rn,type:rn.split('-').length>3?'seyir':'sabit'};S.routes.push(nr);newR.push(nr);RT[key(rn)]=nr;nR++}}
+    let rn=fixRoute(b.route);if(rn){const r=RT[key(rn)];if(r)rn=r.name;else{const nr={id:uid(),name:rn,type:rn.split('-').length>3?'seyir':'sabit'};S.routes.push(nr);newR.push(nr);RT[key(rn)]=nr;nR++}}
     const o={id:uid(),d:b.d,team:t?t.id:'',s:b.s,e:b.e,mode:up(b.mode).includes('SEY')?'SEYİR H.KONTROL':'SABİT KONTROL',gg:'oto',route:rn,mem:[]};
     const auto=gg(o),given=b.gg.includes('GECE')?'GECE':b.gg.includes('GÜND')?'GÜNDÜZ':'';if(given&&given!==auto)o.gg=given;
     for(const mm of b.mem){let p=P[key(mm.name)];if(!p){p={id:uid(),name:mm.name,rank:mm.rank,phone:mm.phone,lv:[],lim:{},tx:{}};S.people.push(p);P[key(mm.name)]=p;nP++}else{if(mm.rank)p.rank=mm.rank;if(mm.phone)p.phone=mm.phone}
