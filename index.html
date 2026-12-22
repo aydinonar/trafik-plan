@@ -142,6 +142,7 @@ table{border-collapse:collapse;font-size:14px}
 .box label.f{display:grid;gap:4px;font-weight:600;margin-bottom:10px}
 .box label.f small{font-weight:400;color:var(--mut);font-size:13px}
 .note{color:var(--mut);font-size:14px;margin:6px 0 0}
+.brules{margin:0;padding-left:20px;display:grid;gap:8px}
 .slot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
 /* personel seçenekleri */
 .pdet>td{background:var(--soft);padding:12px 10px 14px!important}
@@ -172,6 +173,18 @@ dialog .issues{max-height:40vh;overflow:auto}
 a.btn{text-decoration:none}
 .pg .nm[data-pp]{cursor:pointer}.pg .nm[data-pp]:hover{text-decoration:underline}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+/* geniş ekranda günler solda alt alta */
+@media(min-width:1100px){
+  #v-gun.on{display:grid;grid-template-columns:210px minmax(0,1fr);column-gap:24px;align-items:start}
+  #v-gun>*{grid-column:2}
+  #v-gun>.strip{grid-column:1;grid-row:1/span 30;position:sticky;top:12px;margin-top:14px;grid-auto-flow:row;grid-auto-columns:auto;gap:3px;max-height:calc(100vh - 24px);overflow-x:hidden;overflow-y:auto;padding:2px 6px 2px 2px}
+  #v-gun>.strip button{flex-direction:row;justify-content:flex-start;gap:8px;min-height:38px;padding:4px 10px;width:100%}
+  .strip button b{font-size:16px;width:24px;text-align:right}
+  .strip button small{font-size:12px}
+  .strip button .tm{margin:0 0 0 auto}
+  .strip button .dot{top:50%;right:auto;left:4px;margin-top:-4px;width:6px;height:6px}
+  .strip button .sc{position:static;order:5}
+}
 @media(max-width:700px){
   .band{padding-left:12px;padding-right:12px}
   .top{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -231,7 +244,8 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
     <button role="tab" data-v="kod">K kodları</button>
     <button role="tab" data-v="per">Personel ve timler</button>
     <button role="tab" data-v="sab">Şablon ve güzergâhlar</button>
-    <button role="tab" data-v="ayar">Kurallar ve ayarlar</button>
+    <button role="tab" data-v="kural">Kurallar</button>
+    <button role="tab" data-v="ayar">Ayarlar</button>
   </nav>
 </div></header>
 
@@ -297,9 +311,27 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
     <p style="margin-top:10px"><button id="addr">+ Güzergâh ekle</button></p>
   </section>
 
-  <section class="view" id="v-ayar">
+  <section class="view" id="v-kural">
     <div class="grid2">
       <div class="box" id="rules"></div>
+      <div class="box">
+        <h3 style="margin-top:0">Birim kuralları (Şarköy)</h3>
+        <p class="note" style="margin:0 0 10px">Otomatik planlama bu kurallara uyar; elle yazılan görevler kurala uymuyorsa “Ayın kural kontrolü” listesinde gösterilir.</p>
+        <ul class="brules">
+          <li><b>K-4/A</b> yalnızca 20.00’den sonra başlayan görevlere yazılır. Gündüz yazılmaz.</li>
+          <li><b>K-11</b> yalnızca okul olan günlerde (hafta içi; resmî tatil ve okul tatili değil), gündüz ve yalnızca Mürefte, Hoşköy, Eriklice, İstiklal ve Camikebir mahallelerinde yazılır.</li>
+          <li><b>Çengelli yol ayrımına</b> yalnızca K-1 (yük taşıyan araçlar) yazılır.</li>
+          <li>Gündüz görevleri <b>18.00’de biter</b>; akşam görevleri <b>21.00 ve 22.00’de</b> başlar. 18.00–21.00 arası genelde boş kalır.</li>
+          <li><b>Kış aylarında (Kasım–Mart)</b> Uçmakdere’ye yalnızca hafta sonu ve tatil günleri görev yazılır.</li>
+          <li><b>Kış aylarında hafta sonu</b> ilk görev Eriklice–Aşağıkalamış–Mürefte–Hoşköy–Uçmakdere seyir görevidir; ağırlıklı olarak K-5 yazılır.</li>
+        </ul>
+        <p class="note">Tatiller: <b>Tatil işaretle</b> günü hafta sonu gibi planlatır; <b>Okul tatili</b> günü normal planlatır, yalnızca K-11 yazılmaz. İkisi de Günlük plan sekmesindedir.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-ayar">
+    <div class="grid2">
       <div class="box" id="heads"></div>
     </div>
     <h2>İmza bölümü</h2>
@@ -629,7 +661,7 @@ function renderDay(iss){
   let h='';for(let d=1;d<=n;d++){const N=nightTeam(d),c=dayOps(d).length,lv=byDay[d];
     h+=`<button data-d="${d}" class="${d===S.day?'sel ':''}${isHol(d)?'hol':isWe(d)?'we':''}" title="${c} görev${N?' · nöbetçi '+esc(N.name):''}">${lv?`<span class="dot${lv.has('e')?'':' w'}"></span>`:''}${isShol(d)?'<span class="sc" title="Okul tatili">OT</span>':''}<b>${d}</b><small>${GN[wday(d)]} · ${c}</small>${N?`<span class="tm" style="background:${tcolor(N)}">${esc(tshort(N))}</span>`:''}</button>`}
   $('#strip').innerHTML=h;
-  {const st=$('#strip'),sb=st.querySelector('.sel');if(sb&&renderDay.last!==mk()+S.day){renderDay.last=mk()+S.day;st.scrollLeft=Math.max(0,sb.offsetLeft-st.clientWidth/2+sb.offsetWidth/2)}}
+  {const st=$('#strip'),sb=st.querySelector('.sel');if(sb&&renderDay.last!==mk()+S.day){renderDay.last=mk()+S.day;st.scrollLeft=Math.max(0,sb.offsetLeft-st.clientWidth/2+sb.offsetWidth/2);st.scrollTop=Math.max(0,sb.offsetTop-st.clientHeight/2+sb.offsetHeight/2)}}
   const d=S.day,N=nightTeam(d);
   $('#dtitle').textContent=`${d} ${AY[S.m]} ${S.y} ${GNU[wday(d)]}${isHol(d)?' · resmî tatil':''}${isShol(d)?' · okul tatili':''}`;
   const L=dayOps(d),hrs=L.reduce((a,o)=>a+durH(o),0);
@@ -773,7 +805,7 @@ function renderTpl(){
 function renderSettings(){
   const st=S.settings;
   const F=(k,l,s,t='number')=>`<label class="f">${l}<input type="${t}" data-s="${k}" value="${esc(st[k])}"${t==='number'?' min="0"':''}><small>${s}</small></label>`;
-  $('#rules').innerHTML='<h3 style="margin-top:0">Kurallar</h3>'+F('minPeople','Görevde en az kişi','Daha az kişili görevler uyarı verir.')+F('maxPerDay','Kişi başı günlük en çok görev','Bir personelin aynı gün çıkabileceği görev sayısı.')+F('minGap','Görevler arası en az ara (dakika)','Aynı kişinin iki görevi arasında bırakılacak süre. Çakışma her zaman hatadır.')+F('dayStart','Gündüz başlangıcı','Bu saatten sonra başlayan görev GÜNDÜZ sayılır.','time')+F('nightStart','Gece başlangıcı','Bu saatten sonra başlayan görev GECE sayılır. Her görevde elle değiştirilebilir.','time')+
+  $('#rules').innerHTML='<h3 style="margin-top:0">Planlama kuralları</h3>'+F('minPeople','Görevde en az kişi','Daha az kişili görevler uyarı verir.')+F('maxPerDay','Kişi başı günlük en çok görev','Bir personelin aynı gün çıkabileceği görev sayısı.')+F('minGap','Görevler arası en az ara (dakika)','Aynı kişinin iki görevi arasında bırakılacak süre. Çakışma her zaman hatadır.')+F('dayStart','Gündüz başlangıcı','Bu saatten sonra başlayan görev GÜNDÜZ sayılır.','time')+F('nightStart','Gece başlangıcı','Bu saatten sonra başlayan görev GECE sayılır. Her görevde elle değiştirilebilir.','time')+
     `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="sameCode"${st.sameCode?' checked':''}> Bir görevde timin tamamına aynı K kodu<small style="margin-left:4px">Excel’de DÜŞÜNCELER hücresi tim boyunca birleşir. Kapalıyken her kişiye ayrı kod verilir.</small></label>`+
     `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="jitter"${st.jitter?' checked':''}> Otomatik planda saatleri ±15 dk kaydır<small style="margin-left:4px">Görev saatleri her gün aynı olmasın diye.</small></label>`+
     '<h3>Yük dengesi</h3>'+F('maxPeople','Görevde en çok kişi','0 yazarsanız timin tamamı göreve çıkar. Daha küçük bir sayıda otomatik planlama timden o ay en az yüklü olanları seçer (görev saati; gece ve hafta sonu görevleri daha ağır sayılır).')+
