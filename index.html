@@ -367,9 +367,9 @@ function seed(){
       signs:[{label:'TANZİM EDEN',name:'',rank:'',pos:''},{label:'KONTROL EDEN',name:'',rank:'',pos:''},{label:'KOORDİNASYON',name:'',rank:'',pos:''}]},
     codes,routes,teams,people:[],
     rotation:{order:teams.filter(t=>t.rot).map(t=>t.id),anchor:'2026-12-01'},
-    tpl:{wd:{prev:[sl('00:15','01:30','seyir')],duty:[sl('08:00','10:00'),sl('10:15','12:15'),sl('14:00','16:00'),sl('16:15','17:30'),sl('22:00','23:59','seyir')],sup:[sl('08:30','10:00'),sl('14:00','16:00')]},
-         we:{prev:[sl('00:15','02:00','seyir')],duty:[sl('13:00','14:30'),sl('14:45','16:15'),sl('16:30','17:45'),sl('18:00','19:00'),sl('22:00','23:59','seyir')],sup:[]}},
-    plan:{},seq:{},hol:{}};
+    tpl:{wd:{prev:[sl('00:15','01:30','seyir')],duty:[sl('08:00','10:00'),sl('10:15','12:15'),sl('14:00','16:00'),sl('16:15','18:00'),sl('22:00','23:59','seyir')],sup:[sl('08:30','10:00'),sl('14:00','16:00')]},
+         we:{prev:[sl('00:15','02:00','seyir')],duty:[sl('13:00','14:30'),sl('14:45','16:15'),sl('16:30','18:00'),sl('21:00','22:00'),sl('22:00','23:59','seyir')],sup:[]}},
+    plan:{},seq:{},hol:{},kv:1};
 }
 let S=null;
 try{S=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
@@ -385,6 +385,13 @@ function migrate(D){const P=n=>String(n).padStart(2,'0');D.settings.maxPeople??=
         for(let i=0;i<ds.length;){let j=i;while(j+1<ds.length&&ds[j+1]===ds[j]+1)j++;p.lv.push({id:uid(),t:'yillik',a:`${y}-${P(m)}-${P(ds[i])}`,b:`${y}-${P(m)}-${P(ds[j])}`});i=j+1}}
       delete p.leave}
     p.lim??={};p.tx??={}}
+  // saat kuralı (bir kez): gündüz görevleri 18.00'de biter, 18.00–21.00 arasında başlayan görev 21.00'e kayar
+  if(!D.kv&&D.tpl){const m=t=>{const x=String(t).split(':');return +x[0]*60+ +x[1]};
+    for(const k of ['wd','we'])for(const r of ['prev','duty','sup'])for(const s of D.tpl[k]?.[r]||[]){
+      const a=m(s.s),b=m(s.e);
+      if(a>=1080&&a<1260){const L=(b>a?b:b+1440)-a;s.s='21:00';s.e=s.e==='23:59'?'23:59':(()=>{const e=Math.min(1260+L,1439);return String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0')})()}
+      else if(a<1080&&a>=420&&b>1080)s.e='18:00'}}
+  D.kv=1;
   return D}
 migrate(S);
 let storeOk=true;try{localStorage.setItem(SKEY+'-t','1');localStorage.removeItem(SKEY+'-t')}catch(e){storeOk=false}
@@ -455,6 +462,31 @@ function nightTeam(d){const ord=S.rotation.order.map(team).filter(Boolean);if(!o
   const a=String(S.rotation.anchor||'').split('-').map(Number);if(!a[0])return ord[0];
   const diff=Math.round((Date.UTC(S.y,S.m,d)-Date.UTC(a[0],a[1]-1,a[2]))/864e5);return ord[((diff%ord.length)+ord.length)%ord.length]}
 
+/* ---------- birim kuralları (Şarköy) ---------- */
+const cn=c=>c?up(c.code).replace(/[^A-Z0-9]/g,''):'';          // 'K-4/A' → 'K4A'
+const rparts=r=>up(r).replace(/^\s*ŞARKÖY\s*-\s*/,'').split('-').map(norm).filter(Boolean);
+const K11_YER=['MÜREFTE','HOŞKÖY','ERİKLİCE','İSTİKLAL','CAMİKEBİR'];
+const HS_SEYIR=['ERİKLİCE','AŞAĞIKALAMIŞ','MÜREFTE','HOŞKÖY','UÇMAKDERE'];
+const HS_SEYIR_AD='ŞARKÖY- ERİKLİCE-AŞAĞIKALAMIŞ-MÜREFTE-HOŞKÖY-UÇMAKDERE MAHALLESİ';
+const isWinter=(m=S.m)=>m>=10||m<=2;                                // Kasım–Mart
+const isCengelli=r=>up(r).includes('ÇENGELLİ');
+const hasUcmakdere=r=>up(r).includes('UÇMAKDERE');
+const isHsSeyir=r=>{const p=rparts(r);return p.length===HS_SEYIR.length&&HS_SEYIR.every((w,i)=>p[i].includes(w))};
+const hsSeyirRoute=()=>{let r=S.routes.find(x=>isHsSeyir(x.name));if(!r){r={id:uid(),name:HS_SEYIR_AD,type:'seyir'};S.routes.push(r)}return r.name};
+const routeOkFor=(r,yer)=>{const p=rparts(r);return p.length>0&&p.every(x=>yer.some(w=>x.includes(w)))};
+// bu K kodu bu göreve yazılabilir mi; yazılamıyorsa nedeni
+function codeBlock(c,o){const k=cn(c),s=min(o.s);
+  if(isCengelli(o.route)&&k!=='K1')return 'Çengelli yol ayrımına yalnızca K-1 yazılır';
+  if(k==='K4A'&&!(s>=1200||s<min(S.settings.dayStart)))return 'K-4/A yalnızca 20.00’den sonra başlayan görevlere yazılır';
+  if(k==='K11'){if(offDay(o.d))return 'K-11 yalnızca okul olan günlerde (hafta içi) yazılır';
+    if(gg(o)!=='GÜNDÜZ')return 'K-11 yalnızca gündüz görevlerine yazılır';
+    if(!routeOkFor(o.route,K11_YER))return 'K-11 yalnızca Mürefte, Hoşköy, Eriklice, İstiklal ve Camikebir mahallelerinde yazılır'}
+  return ''}
+// bu güzergâh bu güne yazılabilir mi
+const routeBlock=(r,d)=>isWinter()&&!offDay(d)&&hasUcmakdere(r)?'Kış aylarında Uçmakdere’ye yalnızca hafta sonu görev yazılır':'';
+// 18.00–21.00 arası boş kalmalı
+const inQuiet=o=>{const sp=span(o);return sp&&sp[0]<1260&&sp[1]>1080&&sp[0]<1440};
+
 /* ---------- kural kontrolü ---------- */
 function check(){
   const out=[],per={},n=ndays(),st=S.settings;
@@ -465,6 +497,9 @@ function check(){
     if(!o.team||!team(o.team))add('e',o.d,o,'Tim seçilmemiş');
     if(!o.route)add('w',o.d,o,'Güzergâh / sabit nokta yazılmamış');
     if(o.mem.length<st.minPeople)add('w',o.d,o,`Görevde ${o.mem.length} kişi var (en az ${st.minPeople})`);
+    {const rb=routeBlock(o.route,o.d);if(rb)add('e',o.d,o,rb)}
+    if(inQuiet(o))add('w',o.d,o,'18.00–21.00 arası genelde boş kalmalı (gündüz görevi 18.00’de bitsin, akşam görevi 21.00 ya da 22.00’de başlasın)');
+    {const cb=new Set();for(const m of o.mem){const b=codeBlock(byId(S.codes,m.c),o);if(byId(S.codes,m.c)&&b)cb.add(b)}cb.forEach(b=>add('e',o.d,o,b))}
     const seen=new Set();
     for(const m of o.mem){const p=byId(S.people,m.p);if(!p){add('e',o.d,o,'Personel seçilmemiş');continue}
       if(seen.has(p.id))add('e',o.d,o,p.name+' aynı görevde iki kez yazılmış');seen.add(p.id);
@@ -491,6 +526,8 @@ function check(){
     if(pl.maxN&&l.n>pl.maxN)add('w',null,null,`${p.name}: bu ay ${l.n} görev (kişiye konan sınır ${pl.maxN})`);
     if(pl.maxH&&l.h>pl.maxH+1e-9)add('w',null,null,`${p.name}: bu ay ${nf(l.h,1)} saat görev (kişiye konan sınır ${pl.maxH})`)}
   for(let d=1;d<=n;d++)if(!dayOps(d).length)add('w',d,null,`${d} ${AY[S.m]} ${GNU[wday(d)]}: hiç görev yok`);
+  if(isWinter())for(let d=1;d<=n;d++){if(!offDay(d))continue;const f=dayOps(d).filter(o=>min(o.s)>=min(st.dayStart))[0];
+    if(f&&!isHsSeyir(f.route))add('w',d,f,'Kışın hafta sonu ilk görev Eriklice-Aşağıkalamış-Mürefte-Hoşköy-Uçmakdere seyir görevi olmalı')}
   return out;
 }
 
@@ -499,30 +536,35 @@ function usedCounts(){const u={};for(const o of ops())for(const m of o.mem)if(m.
 function pickRoute(mode,d,teamId,ru){
   const want=up(mode).startsWith('SEY')?'seyir':'sabit';
   const today=new Set(ops().filter(o=>o.d===d&&o.team===teamId).map(o=>o.route));
-  let c=S.routes.filter(r=>r.type===want&&!today.has(r.name));if(!c.length)c=S.routes.filter(r=>!today.has(r.name));if(!c.length)c=S.routes;if(!c.length)return '';
+  const R=S.routes.filter(r=>!routeBlock(r.name,d));
+  let c=R.filter(r=>r.type===want&&!today.has(r.name));if(!c.length)c=R.filter(r=>!today.has(r.name));if(!c.length)c=R;if(!c.length)return '';
   c=c.map(r=>[r,(ru[r.name]||0)+Math.random()*.9]).sort((a,b)=>a[1]-b[1]);const r=c[0][0];ru[r.name]=(ru[r.name]||0)+1;return r.name}
 function pickCode(o,pid,used,taken){
   const g=gg(o),we=offDay(o.d),md=up(o.mode).startsWith('SEY')?'seyir':'sabit';
   const mine=new Set(ops().filter(x=>x.d===o.d).flatMap(x=>x.mem.filter(m=>m.p===pid).map(m=>m.c)));
-  const c=S.codes.filter(c=>(g==='GECE'?c.night:c.day)&&(!we||c.we)&&(c.mode==='her'||c.mode===md)&&c.target>0);
+  let c=isCengelli(o.route)?S.codes.filter(c=>cn(c)==='K1'):S.codes.filter(c=>(g==='GECE'?c.night:c.day)&&(!we||c.we)&&(c.mode==='her'||c.mode===md)&&c.target>0&&!codeBlock(c,o));
   if(!c.length)return '';
-  const sc=c.map(k=>[k,(k.target-(used[k.id]||0))/Math.max(k.target,1)-(taken.has(k.id)?.6:0)-(mine.has(k.id)?.4:0)+Math.random()*.05]).sort((a,b)=>b[1]-a[1]);
+  const k5=we&&isWinter()&&isHsSeyir(o.route);
+  const sc=c.map(k=>[k,(k.target-(used[k.id]||0))/Math.max(k.target,1)-(taken.has(k.id)?.6:0)-(mine.has(k.id)?.4:0)+(k5&&cn(k)==='K5'?1.5:0)+Math.random()*.05]).sort((a,b)=>b[1]-a[1]);
   const k=sc[0][0];used[k.id]=(used[k.id]||0)+1;taken.add(k.id);return k.id}
 function genDay(d,used,ru){
   const tp=offDay(d)?S.tpl.we:S.tpl.wd,N=nightTeam(d),P=nightTeam(d-1);
   const sup=S.rotation.order.map(team).filter(t=>t&&t!==N&&t!==P);
   const jobs=[];if(P)tp.prev.forEach(s=>jobs.push([P,s]));if(N)tp.duty.forEach(s=>jobs.push([N,s]));sup.forEach(t=>tp.sup.forEach(s=>jobs.push([t,s])));
   let made=0;const le={};
+  const hs=offDay(d)&&isWinter()&&N?tp.duty.filter(s=>min(s.s)>=min(S.settings.dayStart)).sort((a,b)=>min(a.s)-min(b.s))[0]:null;
   for(const [t,sl] of jobs){
     if(!tmem(t).length)continue;
     let s=min(sl.s),e=min(sl.e);
     const lim=(le[t.id]??-1e9)+S.settings.minGap;
-    if(S.settings.jitter&&s>0){const J=[-15,0,15,0].sort(()=>Math.random()-.5);const j=J.find(j=>s+j>=0&&e+j<=1439&&s+j>=lim);if(j!=null)s+=j,e+=j}
+    const q=(a,b)=>a<1260&&b>1080&&!(s<1260&&e>1080);
+    if(S.settings.jitter&&s>0){const J=[-15,0,15,0].sort(()=>Math.random()-.5);const j=J.find(j=>s+j>=0&&e+j<=1439&&s+j>=lim&&!q(s+j,e+j)&&!(min(sl.s)>=1200&&s+j<1200));if(j!=null)s+=j,e+=j}
     if(s<lim){const L=e-s;s=lim;e=Math.min(1439,s+L)}
     const o={id:uid(),d,team:t.id,s:hm(s),e:sl.e==='23:59'?'23:59':hm(e),mode:sl.mode==='seyir'?'SEYİR H.KONTROL':'SABİT KONTROL',gg:'oto',route:'',mem:[]};
     const mem=pickMembers(t,o);if(!mem.length)continue;
     le[t.id]=sl.e==='23:59'?1439:e;
-    o.route=pickRoute(o.mode,d,t.id,ru);ops().push(o);
+    if(sl===hs&&t===N){o.mode='SEYİR H.KONTROL';o.route=hsSeyirRoute();ru[o.route]=(ru[o.route]||0)+1}
+    else o.route=pickRoute(o.mode,d,t.id,ru);ops().push(o);
     o.mem=mem.map(p=>({p:p.id,c:''}));assignCodes(o,used);made++}
   return made}
 // önceki ayın düzenini bu aya taşı: her gün için aynı timin nöbetçi olduğu, aynı türden (hafta içi / hafta sonu-tatil) bir gün seçilir,
@@ -539,11 +581,15 @@ function copyPrev(){
       const c=info.filter(x=>x.N===N&&x.off===off).sort((a,b)=>(a.w===w?0:1)-(b.w===w?0:1)||a.used-b.used||Math.abs(a.pd-d)-Math.abs(b.pd-d));
       if(!c.length){made+=genDay(d,used,ru);fb++;continue}
       c[0].used++;
-      for(const so of byPd[c[0].pd].slice().sort((a,b)=>(min(a.s)||0)-(min(b.s)||0))){
+      const srcD=byPd[c[0].pd].slice().sort((a,b)=>(min(a.s)||0)-(min(b.s)||0));
+      const first=off&&isWinter()?srcD.find(x=>min(x.s)>=min(S.settings.dayStart)):null;
+      for(const so of srcD){
         const o={id:uid(),d,team:so.team,s:so.s,e:so.e,mode:so.mode,gg:so.gg,route:so.route,mem:[]},t=team(so.team);
+        if(so===first){o.mode='SEYİR H.KONTROL';o.route=hsSeyirRoute()}
         const mem=t?pickMembers(t,o):so.mem.map(m=>byId(S.people,m.p)).filter(p=>canWork(p,o));
         if(!mem.length)continue;
-        o.mem=mem.map(p=>({p:p.id,c:''}));ops().push(o);if(o.route)ru[o.route]=(ru[o.route]||0)+1;assignCodes(o,used);made++}}});
+        if(routeBlock(o.route,d))o.route=pickRoute(o.mode,d,o.team,ru);else if(o.route)ru[o.route]=(ru[o.route]||0)+1;
+        o.mem=mem.map(p=>({p:p.id,c:''}));ops().push(o);assignCodes(o,used);made++}}});
   toast(`${pm} ayından ${made} görev kopyalandı${fb?` · ${fb} gün için benzer gün bulunamadı, şablondan oluşturuldu`:''}`)}
 function assignCodes(o,used){const taken=new Set();
   if(S.settings.sameCode&&o.mem.length){const c=pickCode(o,o.mem[0].p,used,taken);used[c]=(used[c]||0)+o.mem.length-1;o.mem.forEach(m=>m.c=c)}
