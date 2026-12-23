@@ -143,6 +143,21 @@ table{border-collapse:collapse;font-size:14px}
 .box label.f small{font-weight:400;color:var(--mut);font-size:13px}
 .note{color:var(--mut);font-size:14px;margin:6px 0 0}
 .brules{margin:0;padding-left:20px;display:grid;gap:8px}
+.pgm{font-weight:600;color:var(--mut);font-size:.6em}
+.more{position:relative}.more summary{list-style:none;cursor:pointer}.more summary::-webkit-details-marker{display:none}
+.more .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:grid;gap:6px;min-width:210px;padding:8px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);box-shadow:0 10px 30px rgb(0 0 0/.25)}
+.more .menu>*{width:100%;justify-content:flex-start}
+.nbak{display:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tiles button{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:86px;padding:12px 16px;white-space:normal;text-align:left}
+.tiles button b{font-size:30px;line-height:1}.tiles button span{color:var(--mut);font-size:14px}
+.tiles button.e b{color:var(--red)}.tiles button.w b{color:#b26b00}.tiles button.ok b{color:var(--green)}
+.steps{margin:0;padding:0;list-style:none;display:grid;gap:8px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;counter-increment:s}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--soft);font-weight:800}
+.steps li.done::before{content:'✓';background:var(--green);color:#fff}.steps li small{display:block;color:var(--mut)}
+.steps li .acts{justify-content:flex-end}
+@media(max-width:700px){.top .acts .more,.top .acts .more summary{width:100%}.top .acts .more summary{justify-content:center;min-height:46px}.more .menu{width:100%}.steps li{grid-template-columns:34px minmax(0,1fr)}.steps li .acts{grid-column:1/-1;justify-content:stretch}.more .menu{right:auto;left:0}}
 .tkgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:start}@media(max-width:1000px){.tkgrid{grid-template-columns:minmax(0,1fr)}}
 .tkhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
 .lg .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}.sw.r{background:var(--hol);border:1px solid var(--red)}.sw.o{background:color-mix(in srgb,var(--amber) 30%,var(--bg));border:1px solid var(--amber)}.sw.w{background:var(--we);border:1px solid var(--line)}
@@ -213,7 +228,10 @@ a.btn{text-decoration:none}
   nav.tabs button{border:0;border-radius:8px;min-height:38px;justify-content:flex-start;padding:0 12px;font-weight:600;width:100%}
   nav.tabs button[aria-selected=true]{background:var(--we);color:var(--blue);font-weight:800;box-shadow:inset 3px 0 0 var(--blue)}
   nav.tabs button:hover{background:var(--we)}
-  .nbrand{display:block;font-weight:800;font-size:17px;padding:0 12px 8px}
+  .nbrand{display:flex;font-weight:800;font-size:17px;padding:0 12px 8px;background:none;border:0;min-height:auto;cursor:pointer;width:100%;justify-content:flex-start}
+  nav.tabs button.nbrand,nav.tabs button.nbrand[aria-selected=true]{background:none;box-shadow:none;color:var(--ink);font-weight:800}
+  .nbak{display:block;margin-top:auto;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:13px;background:var(--bg)}.nbak b{display:block}.nbak button{margin-top:8px;width:100%;justify-content:center}
+  .bakban{display:none!important}
   .ng{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:18px 12px 6px;border-top:1px solid var(--line);margin-top:8px}
   .nbrand+.ng{border-top:0;margin-top:0}
   .nmon{display:flex;align-items:center;justify-content:space-between;gap:4px;border:1.5px solid var(--line);border-radius:10px;padding:2px;margin:0 0 8px;background:var(--bg)}
@@ -270,22 +288,23 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
 <body>
 <header class="band"><div class="wrap">
   <div class="top">
-    <h1>Aylık Trafik Kontrol Planı<small id="sub"></small></h1>
+    <h1><span id="pgt">Ana sayfa</span> <span class="pgm" id="pgm"></span><small id="sub"></small></h1>
     <div class="mon"><button class="icon" id="prev" aria-label="Önceki ay">‹</button><span id="mname"></span><button class="icon" id="next" aria-label="Sonraki ay">›</button></div>
     <button class="issb" id="issb" title="Ayın kural kontrolüne git"></button>
     <div class="acts">
       <button id="undo" title="Ctrl+Z">Geri al</button>
-      <label class="btn">Excel'den içe aktar<input type="file" id="imp" accept=".xlsx,.xls" hidden></label>
       <button class="pri" id="gen">Ayı otomatik planla</button>
-      <button id="mclr">Ayı sıfırla</button>
       <button class="grn" id="xlsx">Excel'e aktar</button>
+      <details class="more"><summary class="btn" aria-label="Diğer işlemler">⋮ Diğer</summary>
+        <div class="menu"><label class="btn">Excel'den içe aktar<input type="file" id="imp" accept=".xlsx,.xls" hidden></label><button id="mclr">Ayı sıfırla</button></div></details>
     </div>
   </div>
   <nav class="tabs" role="tablist" aria-label="Bölümler">
-    <div class="nbrand">Trafik Kontrol Planı</div>
+    <button class="nbrand" data-v="ana" role="tab" title="Ana sayfa">Trafik Kontrol Planı</button>
+    <button role="tab" data-v="ana" aria-selected="true">Ana sayfa</button>
     <span class="ng">Aylık plan</span>
     <div class="nmon"><button class="x" data-mv="-1" aria-label="Önceki ay">‹</button><b id="mname2"></b><button class="x" data-mv="1" aria-label="Sonraki ay">›</button></div>
-    <button role="tab" data-v="gun" aria-selected="true">Günlük plan</button>
+    <button role="tab" data-v="gun">Günlük plan</button>
     <button role="tab" data-v="takvim">Takvim</button>
     <button role="tab" data-v="on">Önizleme</button>
     <button role="tab" data-v="rap">Rapor</button>
@@ -298,13 +317,22 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
     <button role="tab" data-v="kural">Kurallar</button>
     <span class="ng">Sistem</span>
     <button role="tab" data-v="ayar">Ayarlar</button>
+    <div class="nbak" id="nbak"></div>
   </nav>
 </div></header>
 
 <main class="band" style="padding-top:14px"><div class="wrap">
   <div id="banner"></div>
 
-  <section class="view on" id="v-gun">
+  <section class="view on" id="v-ana">
+    <div class="tiles" id="atiles"></div>
+    <div class="grid2" style="margin-top:14px">
+      <div class="box"><h3 style="margin-top:0">Ayın işleri</h3><ol class="steps" id="asteps"></ol></div>
+      <div><div class="box" id="atoday" style="margin-bottom:14px"></div><div class="box" id="abak"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-gun">
     <div class="strip" id="strip"></div>
     <div class="dayhead"><div><h2 id="dtitle"></h2><div class="meta" id="dmeta"></div></div>
       <div class="acts"><button id="addop">+ Görev ekle</button><button id="dgen">Günü şablondan oluştur</button><button id="dhol">Tatil işaretle</button><button id="dshol" title="Okullar tatil: yalnızca K-11 yazılmaz, gün normal planlanır">Okul tatili</button><button id="dcopy">Günü kopyala…</button><button id="dclr">Günü temizle</button></div></div>
@@ -790,7 +818,7 @@ function genMonth(){
 /* ---------- çizim ---------- */
 function render(){AHC={};
   $('#mname').textContent=$('#mname2').textContent=AY[S.m]+' '+S.y;
-  $('#sub').textContent=fmtTitle(S.settings.t2);
+  $('#sub').textContent=fmtTitle(S.settings.t2);$('#pgm').textContent='· '+AY[S.m]+' '+S.y;
   $('#undo').disabled=!undoStack.length;
   $('#routes').innerHTML=S.routes.map(r=>`<option value="${esc(r.name)}">`).join('');
   S.day=Math.min(Math.max(1,S.day||1),ndays());
@@ -802,9 +830,11 @@ function render(){AHC={};
   const encB=ENCS.filter(x=>!encOpened(x.id)).map(x=>`<div class="banner" style="border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--bg))"><div><b>Hazır plan: ${esc(x.name)}</b><br>Size verilen şifreyi girip planı açın.</div><form class="encf acts" data-id="${esc(x.id)}"><input type="password" class="encp" placeholder="Şifre" autocomplete="off" autocapitalize="off" spellcheck="false" style="min-height:44px;width:180px"><button class="grn">Planı aç</button></form></div>`).join('');
   $('#banner').innerHTML=encB+(!storeOk?`<div class="banner" style="border-color:var(--red)"><div><b>Bu görünümde veriler kaydedilemiyor.</b> Sayfayı kapatınca yaptığınız değişiklikler kaybolur. Çıkmadan önce yedek alın.</div><button class="bakb">Yedek indir</button></div>`:'')+
     (!S.people.length?`<div class="banner"><div><b>Başlamak için mevcut planınızı içe aktarın.</b> Aylık trafik kontrol planı Excel’ini seçin; personel, timler, K kodları, güzergâhlar ve o ayın görevleri otomatik okunur. Veriler yalnızca bu cihazda kalır.</div><label class="btn pri">Excel seç<input type="file" class="impb" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>`
-    :(bd===null||bd>=7)?`<div class="banner"><div><b>${bd===null?'Henüz yedek alınmadı.':bd+' gündür yedek alınmadı.'}</b> Veriler yalnızca bu cihazın tarayıcısında duruyor; tarayıcı verileri silinirse plan da gider.</div><button class="bakb">Yedek indir</button></div>`:'')+
+    :(bd===null||bd>=7)?`<div class="banner bakban"><div><b>${bd===null?'Henüz yedek alınmadı.':bd+' gündür yedek alınmadı.'}</b> Veriler yalnızca bu cihazın tarayıcısında duruyor; tarayıcı verileri silinirse plan da gider.</div><button class="bakb">Yedek indir</button></div>`:'')+
     (()=>{const pc=(S.plan[mk(S.y,S.m-1)]||[]).length,pm=AY[new Date(S.y,S.m-1,1).getMonth()];if(!S.people.length||ops().length||!pc)return '';
       return `<div class="banner"><div><b>${AY[S.m]} ${S.y} henüz boş.</b> ${pm} ayının düzenini (${pc} görev) bu aya taşıyabilirsiniz: aynı timin nöbetçi olduğu benzer günlerin saatleri ve güzergâhları kopyalanır; kişiler bu ayın izin ve kısıtlarına göre, K kodları hedeflere göre yeniden verilir.</div><div class="acts"><button class="pri cpm">${pm} ayından kopyala</button><button class="genb">Şablondan otomatik planla</button><button class="takb">Önce tatilleri kontrol et (${(()=>{let r=0,o=0;for(let d=1;d<=ndays();d++){if(isHol(d))r++;else if(isShol(d))o++}return r+o?`${r} resmî, ${o} okul tatili`:'tatil yok'})()})</button></div></div>`})();
+  $('#nbak').innerHTML=bd===null||bd>=7?`<b>${bd===null?'Henüz yedek alınmadı':bd+' gündür yedek yok'}</b>Veriler yalnızca bu tarayıcıda duruyor.<button class="sm bakb">Yedek indir</button>`:`<b>Son yedek: ${bd===0?'bugün':bd+' gün önce'}</b><button class="sm bakb">Yeniden yedekle</button>`;
+  renderAna(iss);
   renderDay(iss);renderDoc();renderReport();renderPeopleGrid();renderCodes();renderPeople();renderTpl();renderSettings();
 }
 function renderDay(iss){
@@ -1039,6 +1069,28 @@ function renderTakvim(){const n=ndays(),f=(new Date(S.y,S.m,1).getDay()+6)%7,now
     <p style="margin:8px 0 0"><button class="sm" id="tkadd">+ Tatil ekle</button></p>
     ${(S.settings.tatiller||[]).some(x=>x.t!=='okul'&&String(x.a).startsWith(S.y+'-'))?'':`<p class="banner" style="display:block;margin:10px 0 0;border-color:var(--amber)"><b>${S.y} yılının dini bayram tarihleri listede yok.</b> Ramazan ve Kurban Bayramı tarihlerini “+ Tatil ekle” ile girin (Diyanet takvimi).</p>`}
     <p class="note">Dini bayramların ve okulların yarıyıl tatilinin tarihi her yıl değişir; yeni yılın tarihlerini buraya ekleyin. Arife günleri yarım gün olduğu için listede yok.</p>`}
+function renderAna(iss){const n=ndays(),E=iss.filter(i=>i.lvl==='e').length,W=iss.length-E,L=ops();
+  let r=0,o=0;for(let d=1;d<=n;d++){if(isHol(d))r++;else if(isShol(d))o++}
+  const lv=S.people.filter(p=>!p.off&&Object.keys(leaveMap(p)).length).length,pc=(S.plan[mk(S.y,S.m-1)]||[]).length,pm=AY[new Date(S.y,S.m-1,1).getMonth()];
+  const bd=S.lastBackup?Math.floor((Date.now()-S.lastBackup)/864e5):null;
+  $('#atiles').innerHTML=`<button data-go-tab="gun"><b>${L.length}</b><span>görev · ${new Set(L.map(x=>x.d)).size}/${n} gün dolu</span></button>
+    <button class="${E?'e':'ok'}" data-go-tab="gun" data-iss="1"><b>${E}</b><span>kural ihlali</span></button>
+    <button class="${W?'w':'ok'}" data-go-tab="gun" data-iss="1"><b>${W}</b><span>uyarı</span></button>
+    <button data-go-tab="takvim"><b>${r+o}</b><span>tatil günü (${r} resmî, ${o} okul)</span></button>
+    <button data-go-tab="per"><b>${lv}</b><span>personelin bu ay izni var</span></button>`;
+  const st=(done,title,desc,btns)=>`<li class="${done?'done':''}"><div><b>${title}</b><small>${desc}</small></div><div class="acts">${btns}</div></li>`;
+  $('#asteps').innerHTML=
+    st(false,'Tatilleri kontrol edin',`${r} resmî, ${o} okul tatili işaretli. Yarıyıl tatili gibi değişen tarihleri ekleyin.`,`<button class="sm" data-go-tab="takvim">Takvim</button>`)+
+    st(false,'İzinleri girin',`${lv} personelin bu ay izin / rapor kaydı var.`,`<button class="sm" data-go-tab="per">Personel</button>`)+
+    st(L.length>0,'Ayı planlayın',L.length?`${L.length} görev planlandı.`:'Henüz görev yok.',L.length?`<button class="sm" data-go-tab="gun">Günlük plan</button>`:`${pc?`<button class="sm" data-act="cpm">${pm} ayından kopyala</button>`:''}<button class="sm pri" data-act="gen">Otomatik planla</button>`)+
+    st(L.length>0&&!E,'İhlalleri düzeltin',L.length?(E?`${E} kural ihlali, ${W} uyarı var.`:`Kural ihlali yok${W?`, ${W} uyarı var`:''}.`):'Plan yapılınca kontrol edilir.',`<button class="sm" data-go-tab="gun" data-iss="1">Kural kontrolü</button>`)+
+    st(false,'Excel’e aktarın','İmzaya gidecek çizelgeyi indirin.',`<button class="sm grn" data-act="xlsx">Excel'e aktar</button>`);
+  const now=new Date(),cur=now.getFullYear()===S.y&&now.getMonth()===S.m,d=cur?now.getDate():1,N=nightTeam(d),dl=dayOps(d);
+  $('#atoday').innerHTML=`<h3 style="margin-top:0">${cur?'Bugün':'Ayın ilk günü'}: ${d} ${AY[S.m]} ${GNU[wday(d)]}</h3>
+    <p style="margin:0 0 8px">${isHol(d)?'<b>Resmî tatil</b>'+(holName(d)?' – '+esc(holName(d)):'')+' · ':isShol(d)?'<b>Okul tatili</b> · ':''}Nöbetçi tim: <b>${N?esc(N.name):'belirlenmedi'}</b> · ${dl.length} görev</p>
+    ${dl.slice(0,6).map(x=>`<div class="mut" style="font-size:14px">${x.s}–${x.e} · ${esc(tshort(team(x.team)))} · ${esc(tcase(x.route||'—'))}</div>`).join('')}
+    <div class="acts" style="margin-top:10px"><button class="sm" data-go-tab="gun" data-day="${d}">Günü aç</button></div>`;
+  $('#abak').innerHTML=`<h3 style="margin-top:0">Yedek</h3><p style="margin:0 0 8px">${bd===null?'<b>Henüz yedek alınmadı.</b>':`Son yedek: <b>${bd===0?'bugün':bd+' gün önce'}</b>.`} Veriler yalnızca bu cihazın tarayıcısında duruyor; tarayıcı verileri silinirse plan da gider.</p><button class="sm" data-act="bak">Yedek indir</button>`}
 function renderSettings(){
   const st=S.settings;
   const F=(k,l,s,t='number')=>`<label class="f">${l}<input type="${t}" data-s="${k}" value="${esc(st[k])}"${t==='number'?' min="0"':''}><small>${s}</small></label>`;
@@ -1126,7 +1178,7 @@ function sheetReport(base,L,H,TT){
 /* ---------- olaylar ---------- */
 document.querySelectorAll('nav.tabs button[data-v]').forEach(b=>b.onclick=()=>showTab(b.dataset.v));
 document.querySelectorAll('nav.tabs [data-mv]').forEach(b=>b.onclick=()=>moveMonth(+b.dataset.mv));
-function showTab(v){document.querySelectorAll('nav.tabs button[data-v]').forEach(x=>x.setAttribute('aria-selected',x.dataset.v===v));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v))}
+function showTab(v){document.querySelectorAll('nav.tabs button[data-v]').forEach(x=>x.setAttribute('aria-selected',x.dataset.v===v&&!x.classList.contains('nbrand')));{const b=document.querySelector(`nav.tabs button[data-v="${v}"]:not(.nbrand)`);if(b)$('#pgt').textContent=b.textContent}document.querySelectorAll('details.more').forEach(d=>d.open=false);document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v))}
 const goDay=d=>{S.day=d;save();render();showTab('gun');scrollTo({top:0})};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();goDay(+g.dataset.go)}});
 $('#strip').onclick=e=>{const b=e.target.closest('button[data-d]');if(b){S.day=+b.dataset.d;save();render()}};
@@ -1470,6 +1522,11 @@ $('#xlsx3').onclick=()=>$('#xlsx').click();
 async function backup(){const d=new Date(),ts=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   if(await saveFile(`trafik_plani_yedek_${ts}.json`,JSON.stringify(S),'application/json')){S.lastBackup=Date.now();save();render();toast('Yedek kaydedildi. Dosyayı güvenli bir yerde saklayın.')}}
 $('#bak').onclick=backup;
+$('#nbak').addEventListener('click',e=>{if(e.target.closest('.bakb'))backup()});
+document.addEventListener('click',e=>{document.querySelectorAll('details.more[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
+$('#v-ana').addEventListener('click',e=>{const b=e.target.closest('[data-go-tab],[data-act]');if(!b)return;const a=b.dataset.act;
+  if(b.dataset.goTab){showTab(b.dataset.goTab);scrollTo({top:0});if(b.dataset.goTab==='gun'&&b.dataset.iss)$('#issb').click();if(b.dataset.day){S.day=+b.dataset.day;save();render()}}
+  else if(a==='gen')genMonth();else if(a==='cpm')copyPrev();else if(a==='xlsx')$('#xlsx').click();else if(a==='bak')backup()});
 $('#banner').addEventListener('click',e=>{if(e.target.closest('.bakb'))backup();else if(e.target.closest('.cpm'))copyPrev();else if(e.target.closest('.genb'))genMonth();else if(e.target.closest('.takb'))showTab('takvim')});
 $('#load').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.v!==2)throw 0;mutate(()=>{S=migrate(d)})}catch(err){toast('Geçerli bir yedek dosyası değil')}};
 $('#reset').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tüm veriler silinsin mi? Tekrar tıklayın';b.style.color='var(--red)';return}mutate(()=>{S=seed()});b.textContent='Her şeyi sıfırla';b.style.color='';delete b.dataset.sure;toast('Sıfırlandı (Geri al ile dönebilirsiniz)')};
