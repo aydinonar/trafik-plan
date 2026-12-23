@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>Trafik Kontrol Planı</title>
+<script>try{var __t=localStorage.getItem('trafik-tema');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -143,6 +144,7 @@ table{border-collapse:collapse;font-size:14px}
 .box label.f small{font-weight:400;color:var(--mut);font-size:13px}
 .note{color:var(--mut);font-size:14px;margin:6px 0 0}
 .brules{margin:0;padding-left:20px;display:grid;gap:8px}
+#temasec button[aria-checked=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .pgm{font-weight:600;color:var(--mut);font-size:.6em}
 .more{position:relative}.more summary{list-style:none;cursor:pointer}.more summary::-webkit-details-marker{display:none}
 .more .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:grid;gap:6px;min-width:210px;padding:8px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);box-shadow:0 10px 30px rgb(0 0 0/.25)}
@@ -295,6 +297,7 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
       <button id="undo" title="Ctrl+Z">Geri al</button>
       <button class="pri" id="gen">Ayı otomatik planla</button>
       <button class="grn" id="xlsx">Excel'e aktar</button>
+      <button id="tema" title="Görünüm: otomatik / açık / koyu"></button>
       <details class="more"><summary class="btn" aria-label="Diğer işlemler">⋮ Diğer</summary>
         <div class="menu"><label class="btn">Excel'den içe aktar<input type="file" id="imp" accept=".xlsx,.xls" hidden></label><button id="mclr">Ayı sıfırla</button></div></details>
     </div>
@@ -426,6 +429,7 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
     <div class="sublay">
       <nav class="subnav" id="anav" aria-label="Ayar bölümleri">
         <span class="sg">Ayarlar</span><button data-asub="kurum" aria-selected="true">Kurum ve çıktı</button>
+        <button data-asub="gorunum">Görünüm</button>
         <span class="sg">Veri</span><button data-asub="yedek">Kayıt ve yedekler</button>
       </nav>
       <div class="box subpane">
@@ -434,6 +438,10 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
           <div id="heads"></div>
           <h3>İmza alanları</h3>
           <div class="grid2" id="signs"></div>
+        </div>
+        <div data-apane="gorunum" hidden>
+          <h3 class="ph">Görünüm</h3><p class="note" style="margin:0 0 12px">Yalnızca bu cihazda geçerlidir; planı ve Excel çıktısını etkilemez.</p>
+          <div class="acts" id="temasec" role="radiogroup" aria-label="Tema"></div>
         </div>
         <div data-apane="yedek" hidden>
           <h3 class="ph">Kayıt ve yedekler</h3>
@@ -1522,6 +1530,15 @@ $('#xlsx3').onclick=()=>$('#xlsx').click();
 async function backup(){const d=new Date(),ts=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   if(await saveFile(`trafik_plani_yedek_${ts}.json`,JSON.stringify(S),'application/json')){S.lastBackup=Date.now();save();render();toast('Yedek kaydedildi. Dosyayı güvenli bir yerde saklayın.')}}
 $('#bak').onclick=backup;
+// tema: otomatik (cihaz ayarı) / açık / koyu — cihaza kaydedilir, plan verisine yazılmaz
+const TEMA={auto:['◐','Otomatik'],light:['☀','Açık'],dark:['☾','Koyu']};
+const temaAl=()=>{try{const t=localStorage.getItem('trafik-tema');return TEMA[t]?t:'auto'}catch(e){return 'auto'}};
+function temaUygula(t){const r=document.documentElement;if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;try{localStorage.setItem('trafik-tema',t)}catch(e){}
+  $('#tema').textContent=TEMA[t][0]+' '+TEMA[t][1];$('#tema').setAttribute('aria-label','Görünüm: '+TEMA[t][1]+' (değiştirmek için basın)');
+  $('#temasec').innerHTML=Object.entries(TEMA).map(([k,[i,l]])=>`<button role="radio" data-tema="${k}" aria-checked="${k===t}">${i} ${l}</button>`).join('')}
+$('#tema').onclick=()=>{const o=['auto','light','dark'];temaUygula(o[(o.indexOf(temaAl())+1)%3])};
+$('#temasec').addEventListener('click',e=>{const b=e.target.closest('[data-tema]');if(b)temaUygula(b.dataset.tema)});
+temaUygula(temaAl());
 $('#nbak').addEventListener('click',e=>{if(e.target.closest('.bakb'))backup()});
 document.addEventListener('click',e=>{document.querySelectorAll('details.more[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
 $('#v-ana').addEventListener('click',e=>{const b=e.target.closest('[data-go-tab],[data-act]');if(!b)return;const a=b.dataset.act;
