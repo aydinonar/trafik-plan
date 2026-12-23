@@ -143,6 +143,18 @@ table{border-collapse:collapse;font-size:14px}
 .box label.f small{font-weight:400;color:var(--mut);font-size:13px}
 .note{color:var(--mut);font-size:14px;margin:6px 0 0}
 .brules{margin:0;padding-left:20px;display:grid;gap:8px}
+.tkgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:start}@media(max-width:1000px){.tkgrid{grid-template-columns:minmax(0,1fr)}}
+.tkhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
+.lg .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}.sw.r{background:var(--hol);border:1px solid var(--red)}.sw.o{background:color-mix(in srgb,var(--amber) 30%,var(--bg));border:1px solid var(--amber)}.sw.w{background:var(--we);border:1px solid var(--line)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal .h{font-size:12px;font-weight:800;color:var(--mut);text-align:center;padding:4px 0}
+.cal button{flex-direction:column;align-items:flex-start;justify-content:flex-start;min-height:74px;padding:6px 8px;gap:2px;white-space:normal;text-align:left;line-height:1.2}
+.cal button b{font-size:17px}.cal button small{font-size:11px;font-weight:600;color:var(--mut)}
+.cal button.w{background:var(--we)}.cal button.r{background:var(--hol);border-color:var(--red)}.cal button.o{background:color-mix(in srgb,var(--amber) 22%,var(--bg));border-color:var(--amber)}
+.cal button.t{box-shadow:inset 0 0 0 2px var(--blue)}
+.tklist{margin:12px 0 0;padding-left:18px;display:grid;gap:4px;font-size:14px}
+.tklst{display:grid;gap:0}.tkrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:6px 8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tkrow .ad{grid-column:1/4;font-weight:700}.tkrow .x{grid-column:4;grid-row:1}.tkrow label{display:grid;gap:2px;font-size:12px;font-weight:600;color:var(--mut)}.tkrow input,.tkrow select{width:100%;min-height:38px}
+.onoff>div{flex:1;min-width:0}.onoff label{flex:none}
 .sublay{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
 .subnav{display:flex;flex-direction:column;gap:2px;position:sticky;top:12px}
 .subnav .sg{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:14px 10px 6px}.subnav .sg:first-child{padding-top:0}
@@ -274,6 +286,7 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
     <span class="ng">Aylık plan</span>
     <div class="nmon"><button class="x" data-mv="-1" aria-label="Önceki ay">‹</button><b id="mname2"></b><button class="x" data-mv="1" aria-label="Sonraki ay">›</button></div>
     <button role="tab" data-v="gun" aria-selected="true">Günlük plan</button>
+    <button role="tab" data-v="takvim">Takvim</button>
     <button role="tab" data-v="on">Önizleme</button>
     <button role="tab" data-v="rap">Rapor</button>
     <button role="tab" data-v="kisi">Kişi çizelgesi</button>
@@ -299,6 +312,22 @@ header.band{padding-top:max(env(safe-area-inset-top),clamp(16px,3vw,32px))}
     <div class="ops" id="ops"></div>
     <h2>Ayın kural kontrolü</h2>
     <ul class="issues" id="issues"></ul>
+  </section>
+
+  <section class="view" id="v-takvim">
+    <div class="tkgrid">
+      <div class="box"><div class="tkhead"><h2 id="tkh" style="margin:0"></h2><div class="lg"><span><i class="sw r"></i>Resmî tatil</span><span><i class="sw o"></i>Okul tatili</span><span><i class="sw w"></i>Hafta sonu</span></div></div>
+        <p class="note" style="margin:4px 0 10px">Güne her tıklayışta sırayla: normal → resmî tatil → okul tatili → normal. <b>Resmî tatil</b> günü hafta sonu gibi planlanır; <b>okul tatili</b> normal planlanır, yalnızca okul günü kodları (K-11) yazılmaz.</p>
+        <div class="cal" id="cal"></div>
+        <ul class="tklist" id="tkmon"></ul></div>
+      <div>
+        <div class="box" style="margin-bottom:14px"><h3 style="margin-top:0">Tarih aralığı işaretle</h3>
+          <div class="acts" style="align-items:end"><label class="f" style="margin:0">Başlangıç<input type="date" id="tka"></label><label class="f" style="margin:0">Bitiş<input type="date" id="tkb"></label>
+          <label class="f" style="margin:0">Tür<select id="tkt"><option value="o">Okul tatili</option><option value="r">Resmî tatil</option><option value="n">Normal gün (tatili kaldır)</option></select></label><button class="pri" id="tkgo">Uygula</button></div>
+          <p class="note">Örn. yarıyıl tatili için başlangıç ve bitiş tarihini seçip “Okul tatili” uygulayın. Aylar arası da çalışır.</p></div>
+        <div class="box" id="tkbox"></div>
+      </div>
+    </div>
   </section>
 
   <section class="view" id="v-on">
@@ -513,20 +542,44 @@ function migrate(D){const P=n=>String(n).padStart(2,'0');D.settings.maxPeople??=
     if(D.tpl&&D.tpl.wd)D.tpl={yaz:cp(D.tpl),kis:cp(D.tpl)};
     if(st.hours&&st.hours.wd)st.hours={yaz:cp(st.hours),kis:cp(st.hours)};
     D.kv=5}
+  // tatil takvimi (bir kez): dini bayramlar ve MEB ara tatilleri düzenlenebilir listeye; sabit millî tatiller her yıl kendiliğinden
+  if(D.kv<6){D.settings.tatiller??=[
+      {id:uid(),ad:'Ramazan Bayramı',a:'2026-03-20',b:'2026-03-22',t:'resmi'},{id:uid(),ad:'Kurban Bayramı',a:'2026-05-27',b:'2026-05-30',t:'resmi'},
+      {id:uid(),ad:'Ramazan Bayramı',a:'2027-03-09',b:'2027-03-11',t:'resmi'},{id:uid(),ad:'Kurban Bayramı',a:'2027-05-16',b:'2027-05-19',t:'resmi'},
+      {id:uid(),ad:'1. dönem ara tatili',a:'2026-11-16',b:'2026-11-20',t:'okul'},{id:uid(),ad:'2. dönem ara tatili',a:'2027-03-08',b:'2027-03-12',t:'okul'}];
+    D.holOff??={};D.sholOff??={};D.kv=6}
   return D}
 migrate(S);
 let storeOk=true;try{localStorage.setItem(SKEY+'-t','1');localStorage.removeItem(SKEY+'-t')}catch(e){storeOk=false}
 const save=()=>{if(!storeOk)return;try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){storeOk=false;toast('Tarayıcı kaydı yapılamadı; yedek almayı unutmayın')}};
 const undoStack=[];
-function mutate(fn,silent){undoStack.push(JSON.stringify(S));if(undoStack.length>40)undoStack.shift();fn();save();if(!silent)render()}
-function undo(){if(!undoStack.length)return toast('Geri alınacak işlem yok');S=JSON.parse(undoStack.pop());save();render();toast('Geri alındı')}
+function mutate(fn,silent){undoStack.push(JSON.stringify(S));if(undoStack.length>40)undoStack.shift();fn();AHC={};save();if(!silent)render()}
+function undo(){if(!undoStack.length)return toast('Geri alınacak işlem yok');S=JSON.parse(undoStack.pop());AHC={};save();render();toast('Geri alındı')}
 
 const toast=msg=>{const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3600)};
 const mk=(y=S.y,m=S.m)=>{const d=new Date(y,m,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const ndays=(y=S.y,m=S.m)=>new Date(y,m+1,0).getDate();
 const wday=d=>new Date(S.y,S.m,d).getDay();
-const isHol=d=>(S.hol[mk()]||[]).includes(d);
-const isShol=d=>((S.shol||{})[mk()]||[]).includes(d);
+/* ---------- tatiller: sabit millî tatiller + düzenlenebilir liste (otomatik), elle eklenen/kaldırılan günler ---------- */
+const MILLI=[[0,1,'Yılbaşı'],[3,23,'Ulusal Egemenlik ve Çocuk Bayramı'],[4,1,'Emek ve Dayanışma Günü'],[4,19,'Atatürk’ü Anma, Gençlik ve Spor Bayramı'],[6,15,'Demokrasi ve Millî Birlik Günü'],[7,30,'Zafer Bayramı'],[9,29,'Cumhuriyet Bayramı']];
+// bu aydaki otomatik tatiller: {r:{gün:ad}, o:{gün:ad}}
+function autoHol(y,m){const r={},o={};if(!ruleOn('tatil'))return {r,o};
+  for(const [mm,dd,ad] of MILLI)if(mm===m)r[dd]=ad;
+  const a0=iso(y,m,1),b0=iso(y,m,new Date(y,m+1,0).getDate());
+  for(const x of S.settings.tatiller||[]){if(!x.a)continue;const b=x.b&&x.b>=x.a?x.b:x.a;if(b<a0||x.a>b0)continue;
+    const s=x.a<a0?1:+x.a.slice(8),e=b>b0?+b0.slice(8):+b.slice(8);for(let d=s;d<=e;d++)(x.t==='okul'?o:r)[d]??=x.ad}
+  return {r,o}}
+let AHC={};const autoC=(y,m)=>AHC[y+'-'+m]??=autoHol(y,m);   // önbellek her değişiklikte temizlenir (mutate, undo, render)
+const inL=(o,k,d)=>((o||{})[k]||[]).includes(d);
+const holOn=(y,m,d)=>{const k=mk(y,m);if(inL(S.holOff,k,d))return false;return inL(S.hol,k,d)||autoC(y,m).r[d]!=null};
+const sholOn=(y,m,d)=>{const k=mk(y,m);if(inL(S.sholOff,k,d))return false;return inL(S.shol,k,d)||autoC(y,m).o[d]!=null};
+const isHol=d=>holOn(S.y,S.m,d);
+const isShol=d=>sholOn(S.y,S.m,d);
+const holName=d=>autoC(S.y,S.m).r[d]||autoC(S.y,S.m).o[d]||'';
+// bir günü resmî / okul tatili yap ya da kaldır (otomatik tatil kaldırılırsa “kaldırılanlar” listesine yazılır)
+function setDay(y,m,d,kind,on){const k=mk(y,m),A=kind==='r'?autoC(y,m).r:autoC(y,m).o,man=kind==='r'?(S.hol??={}):(S.shol??={}),off=kind==='r'?(S.holOff??={}):(S.sholOff??={});
+  const rm=(o)=>{if(o[k]){o[k]=o[k].filter(x=>x!==d);if(!o[k].length)delete o[k]}},ad=(o)=>{(o[k]??=[]);if(!o[k].includes(d))o[k].push(d)};
+  if(on){rm(off);if(A[d]==null)ad(man)}else{rm(man);if(A[d]!=null)ad(off)}}
 const isWe=d=>{const w=wday(d);return w===0||w===6};
 const offDay=d=>isWe(d)||isHol(d);
 const min=t=>{const m=String(t||'').match(/^(\d{1,2})[:.](\d{2})$/);return m?+m[1]*60+ +m[2]:NaN};
@@ -602,7 +655,7 @@ const routeObj=name=>S.routes.find(r=>r.name===name);
 const isWinter=(m=S.m)=>(S.settings.winter||[]).includes(m);
 const hsRoute=()=>{if(!ruleOn('kis'))return '';const r=byId(S.routes,S.settings.weRoute);return r?r.name:''};
 const isHsSeyir=r=>!!r&&r===hsRoute();
-const ruleOn=k=>(S.settings.ruleOn||{})[k]!==false;   // kod, guz, kis, sessiz — hepsi varsayılan açık
+const ruleOn=k=>(S.settings.ruleOn||{})[k]!==false;   // kod, guz, kis, sessiz, tatil — hepsi varsayılan açık
 const onlyCode=r=>{if(!ruleOn('guz'))return null;const x=routeObj(r);return x&&x.only?byId(S.codes,x.only):null};
 const qa=d=>hmin(d,'dayEnd'),qb=d=>hmin(d,'eveStart');
 // bu K kodu bu göreve yazılabilir mi; yazılamıyorsa nedeni
@@ -706,7 +759,7 @@ function copyPrev(){
   const pk=mk(S.y,S.m-1),src=S.plan[pk]||[],pm=AY[new Date(S.y,S.m-1,1).getMonth()];
   if(!src.length)return toast(pm+' ayında görev yok');
   if(ops().length)return toast('Bu ayda görev var. Önce “Ayı sıfırla”.');
-  const np=ndays(S.y,S.m-1),ph=S.hol[pk]||[],byPd={};src.forEach(o=>(byPd[o.d]??=[]).push(o));
+  const np=ndays(S.y,S.m-1),pd0=new Date(S.y,S.m-1,1),ph={includes:x=>holOn(pd0.getFullYear(),pd0.getMonth(),x)},byPd={};src.forEach(o=>(byPd[o.d]??=[]).push(o));
   const info=Object.keys(byPd).map(Number).map(pd=>{const w=wday(pd-np);return {pd,N:nightTeam(pd-np),off:w===0||w===6||ph.includes(pd),w,used:0}});
   let made=0,fb=0;
   mutate(()=>{const used=usedCounts(),ru=routeUse();
@@ -735,7 +788,7 @@ function genMonth(){
   toast(made?`${made} görev oluşturuldu (dolu günlere dokunulmadı)`:'Bütün günler zaten dolu. Bir günü yeniden oluşturmak için önce temizleyin.')}
 
 /* ---------- çizim ---------- */
-function render(){
+function render(){AHC={};
   $('#mname').textContent=$('#mname2').textContent=AY[S.m]+' '+S.y;
   $('#sub').textContent=fmtTitle(S.settings.t2);
   $('#undo').disabled=!undoStack.length;
@@ -751,17 +804,17 @@ function render(){
     (!S.people.length?`<div class="banner"><div><b>Başlamak için mevcut planınızı içe aktarın.</b> Aylık trafik kontrol planı Excel’ini seçin; personel, timler, K kodları, güzergâhlar ve o ayın görevleri otomatik okunur. Veriler yalnızca bu cihazda kalır.</div><label class="btn pri">Excel seç<input type="file" class="impb" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>`
     :(bd===null||bd>=7)?`<div class="banner"><div><b>${bd===null?'Henüz yedek alınmadı.':bd+' gündür yedek alınmadı.'}</b> Veriler yalnızca bu cihazın tarayıcısında duruyor; tarayıcı verileri silinirse plan da gider.</div><button class="bakb">Yedek indir</button></div>`:'')+
     (()=>{const pc=(S.plan[mk(S.y,S.m-1)]||[]).length,pm=AY[new Date(S.y,S.m-1,1).getMonth()];if(!S.people.length||ops().length||!pc)return '';
-      return `<div class="banner"><div><b>${AY[S.m]} ${S.y} henüz boş.</b> ${pm} ayının düzenini (${pc} görev) bu aya taşıyabilirsiniz: aynı timin nöbetçi olduğu benzer günlerin saatleri ve güzergâhları kopyalanır; kişiler bu ayın izin ve kısıtlarına göre, K kodları hedeflere göre yeniden verilir.</div><div class="acts"><button class="pri cpm">${pm} ayından kopyala</button><button class="genb">Şablondan otomatik planla</button></div></div>`})();
+      return `<div class="banner"><div><b>${AY[S.m]} ${S.y} henüz boş.</b> ${pm} ayının düzenini (${pc} görev) bu aya taşıyabilirsiniz: aynı timin nöbetçi olduğu benzer günlerin saatleri ve güzergâhları kopyalanır; kişiler bu ayın izin ve kısıtlarına göre, K kodları hedeflere göre yeniden verilir.</div><div class="acts"><button class="pri cpm">${pm} ayından kopyala</button><button class="genb">Şablondan otomatik planla</button><button class="takb">Önce tatilleri kontrol et (${(()=>{let r=0,o=0;for(let d=1;d<=ndays();d++){if(isHol(d))r++;else if(isShol(d))o++}return r+o?`${r} resmî, ${o} okul tatili`:'tatil yok'})()})</button></div></div>`})();
   renderDay(iss);renderDoc();renderReport();renderPeopleGrid();renderCodes();renderPeople();renderTpl();renderSettings();
 }
 function renderDay(iss){
   const n=ndays(),byDay={};iss.forEach(i=>{if(i.d)(byDay[i.d]??=new Set()).add(i.lvl)});
   let h='';for(let d=1;d<=n;d++){const N=nightTeam(d),c=dayOps(d).length,lv=byDay[d];
-    h+=`<button data-d="${d}" class="${d===S.day?'sel ':''}${isHol(d)?'hol':isWe(d)?'we':''}" title="${c} görev${N?' · nöbetçi '+esc(N.name):''}">${lv?`<span class="dot${lv.has('e')?'':' w'}"></span>`:''}${isShol(d)?'<span class="sc" title="Okul tatili">OT</span>':''}<b>${d}</b><small>${GN[wday(d)]} · ${c}</small>${N?`<span class="tm" style="background:${tcolor(N)}">${esc(tshort(N))}</span>`:''}</button>`}
+    h+=`<button data-d="${d}" class="${d===S.day?'sel ':''}${isHol(d)?'hol':isWe(d)?'we':''}" title="${c} görev${N?' · nöbetçi '+esc(N.name):''}${holName(d)?' · '+esc(holName(d)):''}">${lv?`<span class="dot${lv.has('e')?'':' w'}"></span>`:''}${isShol(d)?'<span class="sc" title="Okul tatili">OT</span>':''}<b>${d}</b><small>${GN[wday(d)]} · ${c}</small>${N?`<span class="tm" style="background:${tcolor(N)}">${esc(tshort(N))}</span>`:''}</button>`}
   $('#strip').innerHTML=h;
   {const st=$('#strip'),sb=st.querySelector('.sel');if(sb&&renderDay.last!==mk()+S.day){renderDay.last=mk()+S.day;st.scrollLeft=Math.max(0,sb.offsetLeft-st.clientWidth/2+sb.offsetWidth/2);st.scrollTop=Math.max(0,sb.offsetTop-st.clientHeight/2+sb.offsetHeight/2)}}
   const d=S.day,N=nightTeam(d);
-  $('#dtitle').textContent=`${d} ${AY[S.m]} ${S.y} ${GNU[wday(d)]}${isHol(d)?' · resmî tatil':''}${isShol(d)?' · okul tatili':''}`;
+  $('#dtitle').textContent=`${d} ${AY[S.m]} ${S.y} ${GNU[wday(d)]}${isHol(d)?' · resmî tatil':''}${isShol(d)?' · okul tatili':''}${holName(d)?' ('+holName(d)+')':''}`;
   const L=dayOps(d),hrs=L.reduce((a,o)=>a+durH(o),0);
   $('#dmeta').textContent=`${L.length} görev · ${hrs.toLocaleString('tr',{maximumFractionDigits:1})} saat · nöbetçi tim: ${N?N.name:'belirlenmedi'}${offDay(d)?' · hafta sonu/tatil şablonu':''}`;
   $('#dhol').textContent=isHol(d)?'Tatili kaldır':'Tatil işaretle';
@@ -931,6 +984,7 @@ function ruleSummary(){const L=[],st=S.settings,T=x=>String(x).replace(':','.'),
   const W=(st.winter||[]).map(i=>AY[i]),kw=S.routes.filter(r=>r.kisWe),hr=byId(S.routes,st.weRoute);
   if(W.length&&kw.length)L.push(`<b>Kış aylarında (${W.join(', ')})</b> ${esc(kw.map(r=>tcase(rparts(r.name).join('-'))).join('; '))} için yalnızca hafta sonu ve tatil günleri görev yazılır.${off('guz')}`);
   if(W.length&&hr)L.push(`<b>Kış aylarında hafta sonu</b> ilk görev ${esc(tcase(hr.name))} seyir görevidir${st.weCode?`; ağırlıklı olarak ${esc(st.weCode)} yazılır`:''}.${off('kis')}`);
+  {const n=(S.settings.tatiller||[]).length;L.push(`<b>Tatiller</b>: sabit millî tatiller ve tatil listesindeki ${n} kayıt ${ruleOn('tatil')?'kendiliğinden işaretlenir':'işaretlenmez <span class="mut">(kapalı)</span>'}. Resmî tatil günü hafta sonu gibi planlanır, okul tatilinde okul günü kodları yazılmaz. Takvim sayfasından değiştirilir.`)}
   return L}
 function renderRules(){const st=S.settings;
   $('#knav').innerHTML='<span class="sg">Kurallar</span>'+KSUB.map(([k,l,g])=>`<button data-ksub="${k}" aria-selected="${k===kSub}">${l}${g?`<span class="st${ruleOn(g)?'':' off'}">${ruleOn(g)?'Açık':'Kapalı'}</span>`:''}</button>`).join('');
@@ -971,10 +1025,24 @@ function renderRules(){const st=S.settings;
     `<ul class="brules" style="margin-top:10px">${ruleSummary().map(x=>`<li>${x}</li>`).join('')}</ul>
     <p class="note">Tatiller: <b>Tatil işaretle</b> günü hafta sonu gibi planlatır; <b>Okul tatili</b> günü normal planlatır, yalnızca okul günü kodları (K-11) yazılmaz. İkisi de Günlük plan sayfasındadır.</p>`;
   $('#kpane').innerHTML=h}
+function renderTakvim(){const n=ndays(),f=(new Date(S.y,S.m,1).getDay()+6)%7,now=new Date(),today=now.getFullYear()===S.y&&now.getMonth()===S.m?now.getDate():0;
+  $('#tkh').textContent=`${AY[S.m]} ${S.y} – Tatiller`;
+  let h=['Pt','Sa','Ça','Pe','Cu','Ct','Pz'].map(x=>`<div class="h">${x}</div>`).join('')+'<div></div>'.repeat(f);
+  for(let d=1;d<=n;d++){const r=isHol(d),o=isShol(d),nm=holName(d);h+=`<button data-td="${d}" class="${r?'r':o?'o':isWe(d)?'w':''}${d===today?' t':''}" title="${esc(nm)}"><b>${d}</b><small>${r?'Resmî tatil':o?'Okul tatili':isWe(d)?GNU[wday(d)]:''}</small>${nm?`<small>${esc(nm)}</small>`:''}</button>`}
+  $('#cal').innerHTML=h;
+  const L=[];for(let d=1;d<=n;d++){if(isHol(d))L.push(`<b>${d} ${AY[S.m]}</b> resmî tatil${holName(d)?' – '+esc(holName(d)):''}`);else if(isShol(d))L.push(`<b>${d} ${AY[S.m]}</b> okul tatili${holName(d)?' – '+esc(holName(d)):''}`)}
+  $('#tkmon').innerHTML=L.length?L.map(x=>`<li>${x}</li>`).join(''):'<li class="mut">Bu ay tatil yok.</li>';
+  const T=(S.settings.tatiller||[]).slice().sort((a,b)=>(a.a||'')<(b.a||'')?-1:1);
+  $('#tkbox').innerHTML=`<h3 style="margin-top:0">Tatil listesi</h3>
+    <div class="onoff${ruleOn('tatil')?'':' off'}" style="margin-top:0"><div><b>Tatilleri otomatik işaretle</b><br><small class="mut">Sabit millî tatiller (1 Ocak, 23 Nisan, 1 Mayıs, 19 Mayıs, 15 Temmuz, 30 Ağustos, 29 Ekim) her yıl ve aşağıdaki liste kendiliğinden işaretlenir.</small></div><label><input type="checkbox" data-ro="tatil"${ruleOn('tatil')?' checked':''}> ${ruleOn('tatil')?'Açık':'Kapalı'}</label></div>
+    <div class="tklst">${T.map(x=>`<div class="tkrow" data-tid="${x.id}"><input class="ad" data-tk="ad" value="${esc(x.ad)}" aria-label="Tatilin adı"><button class="x" data-tdel="${x.id}" aria-label="Sil">×</button><label>Başlangıç<input type="date" data-tk="a" value="${esc(x.a)}"></label><label>Bitiş<input type="date" data-tk="b" value="${esc(x.b||'')}"></label><label>Tür<select data-tk="t"><option value="resmi"${x.t!=='okul'?' selected':''}>Resmî tatil</option><option value="okul"${x.t==='okul'?' selected':''}>Okul tatili</option></select></label></div>`).join('')||'<p class="note">Listede tatil yok.</p>'}</div>
+    <p style="margin:8px 0 0"><button class="sm" id="tkadd">+ Tatil ekle</button></p>
+    ${(S.settings.tatiller||[]).some(x=>x.t!=='okul'&&String(x.a).startsWith(S.y+'-'))?'':`<p class="banner" style="display:block;margin:10px 0 0;border-color:var(--amber)"><b>${S.y} yılının dini bayram tarihleri listede yok.</b> Ramazan ve Kurban Bayramı tarihlerini “+ Tatil ekle” ile girin (Diyanet takvimi).</p>`}
+    <p class="note">Dini bayramların ve okulların yarıyıl tatilinin tarihi her yıl değişir; yeni yılın tarihlerini buraya ekleyin. Arife günleri yarım gün olduğu için listede yok.</p>`}
 function renderSettings(){
   const st=S.settings;
   const F=(k,l,s,t='number')=>`<label class="f">${l}<input type="${t}" data-s="${k}" value="${esc(st[k])}"${t==='number'?' min="0"':''}><small>${s}</small></label>`;
-  renderRules();
+  renderRules();renderTakvim();
   $('#heads').innerHTML='<h3 style="margin-top:0">Başlıklar</h3>'+`<label class="f">1. satır<input data-s="t1" value="${esc(st.t1)}"><small>{AY} ve {YIL} seçili aya göre yazılır.</small></label><label class="f">2. satır<input data-s="t2" value="${esc(st.t2)}"></label><label class="f">Bu ayın ilk sıra numarası<input type="number" min="1" id="seq" value="${esc(S.seq[mk()]||1)}"><small>S.NO sütunu bu sayıdan başlar.</small></label>`;
   $('#signs').innerHTML=st.signs.map((g,i)=>`<div class="box" data-sg="${i}">${['label','name','rank','pos'].map((k,j)=>`<label class="f">${['Başlık','Ad soyad','Rütbe','Görevi'][j]}<input data-k="${k}" value="${esc(g[k])}"></label>`).join('')}</div>`).join('');
 }
@@ -1076,8 +1144,8 @@ $('#addop').onclick=()=>mutate(()=>{const L=dayOps(S.day),last=L[L.length-1];con
   const t=nightTeam(S.day);ops().push({id:uid(),d:S.day,team:t?t.id:'',s:hm(s),e:hm(Math.min(s+120,1439)),mode:'SABİT KONTROL',gg:'oto',route:'',mem:tmem(t).filter(p=>!leaves(p).has(S.day)).map(p=>({p:p.id,c:''}))})});
 $('#dclr').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Emin misiniz?';b.style.color='var(--red)';setTimeout(()=>{delete b.dataset.sure;b.textContent='Günü temizle';b.style.color=''},3000);return}
   mutate(()=>{S.plan[mk()]=ops().filter(o=>o.d!==S.day)});toast('Gün temizlendi (Geri al ile geri getirilebilir)')};
-$('#dshol').onclick=()=>mutate(()=>{const k=mk();S.shol??={};S.shol[k]??=[];const i=S.shol[k].indexOf(S.day);i<0?S.shol[k].push(S.day):S.shol[k].splice(i,1)});
-$('#dhol').onclick=()=>mutate(()=>{const k=mk();S.hol[k]??=[];const i=S.hol[k].indexOf(S.day);i<0?S.hol[k].push(S.day):S.hol[k].splice(i,1)});
+$('#dshol').onclick=()=>mutate(()=>setDay(S.y,S.m,S.day,'o',!isShol(S.day)));
+$('#dhol').onclick=()=>mutate(()=>setDay(S.y,S.m,S.day,'r',!isHol(S.day)));
 $('#dcopy').onclick=()=>{$('#copybox').hidden=false;$('#copyto').focus()};
 $('#copyno').onclick=()=>$('#copybox').hidden=true;
 $('#copygo').onclick=()=>{const ds=parseDays($('#copyto').value).filter(d=>d!==S.day);if(!ds.length)return toast('Gün yazın, örn. 8, 15');
@@ -1149,6 +1217,14 @@ $('#seatabs').addEventListener('click',e=>{const k=e.target.dataset.sea;if(k){tp
 $('#v-saat').addEventListener('change',e=>{const hh=e.target.dataset.h,wm=e.target.dataset.wm;
   if(hh){const [w,k]=hh.split('|'),z=tsea();mutate(()=>{const H=S.settings.hours??={};((H[z]??={})[w]??={})[k]=e.target.value||HDEF[k]})}
   else if(wm!=null)mutate(()=>{const W=new Set(S.settings.winter||[]);e.target.checked?W.add(+wm):W.delete(+wm);S.settings.winter=[...W].sort((a,b)=>a-b)})});
+$('#cal').addEventListener('click',e=>{const b=e.target.closest('[data-td]');if(!b)return;const d=+b.dataset.td,r=isHol(d),o=isShol(d);
+  mutate(()=>{if(!r&&!o){setDay(S.y,S.m,d,'r',true)}else if(r){setDay(S.y,S.m,d,'r',false);setDay(S.y,S.m,d,'o',true)}else{setDay(S.y,S.m,d,'o',false)}})});
+$('#tkgo').onclick=()=>{const a=$('#tka').value,b=$('#tkb').value||a,k=$('#tkt').value;if(!a)return toast('Başlangıç tarihini seçin');if(b<a)return toast('Bitiş başlangıçtan önce olamaz');
+  let n=0;mutate(()=>{for(let x=new Date(a+'T00:00');x<=new Date(b+'T00:00');x.setDate(x.getDate()+1)){const y=x.getFullYear(),m=x.getMonth(),d=x.getDate();
+    if(k==='n'){setDay(y,m,d,'r',false);setDay(y,m,d,'o',false)}else{setDay(y,m,d,k==='r'?'o':'r',false);setDay(y,m,d,k,true)}n++}});toast(n+' gün işaretlendi')};
+$('#tkbox').addEventListener('change',e=>{if(e.target.dataset.ro)return mutate(()=>{(S.settings.ruleOn??={}).tatil=e.target.checked});const k=e.target.dataset.tk;if(!k)return;const x=(S.settings.tatiller||[]).find(z=>z.id===e.target.closest('[data-tid]').dataset.tid);if(x)mutate(()=>{x[k]=e.target.value})});
+$('#tkbox').addEventListener('click',e=>{if(e.target.id==='tkadd')return mutate(()=>(S.settings.tatiller??=[]).push({id:uid(),ad:'Yeni tatil',a:iso(S.y,S.m,1),b:iso(S.y,S.m,1),t:'okul'}));
+  const id=e.target.dataset.tdel;if(id)mutate(()=>{S.settings.tatiller=(S.settings.tatiller||[]).filter(z=>z.id!==id)})});
 $('#knav').addEventListener('click',e=>{const b=e.target.closest('[data-ksub]');if(b){kSub=b.dataset.ksub;renderRules()}});
 $('#anav').addEventListener('click',e=>{const b=e.target.closest('[data-asub]');if(!b)return;document.querySelectorAll('#anav [data-asub]').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('[data-apane]').forEach(x=>x.hidden=x.dataset.apane!==b.dataset.asub)});
 $('#kpane').addEventListener('click',e=>{const id=e.target.dataset.kedit;if(!id)return;const d=$('#kdlg');d.dataset.id=id;renderKdlg();d.showModal()});
@@ -1394,7 +1470,7 @@ $('#xlsx3').onclick=()=>$('#xlsx').click();
 async function backup(){const d=new Date(),ts=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   if(await saveFile(`trafik_plani_yedek_${ts}.json`,JSON.stringify(S),'application/json')){S.lastBackup=Date.now();save();render();toast('Yedek kaydedildi. Dosyayı güvenli bir yerde saklayın.')}}
 $('#bak').onclick=backup;
-$('#banner').addEventListener('click',e=>{if(e.target.closest('.bakb'))backup();else if(e.target.closest('.cpm'))copyPrev();else if(e.target.closest('.genb'))genMonth()});
+$('#banner').addEventListener('click',e=>{if(e.target.closest('.bakb'))backup();else if(e.target.closest('.cpm'))copyPrev();else if(e.target.closest('.genb'))genMonth();else if(e.target.closest('.takb'))showTab('takvim')});
 $('#load').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.v!==2)throw 0;mutate(()=>{S=migrate(d)})}catch(err){toast('Geçerli bir yedek dosyası değil')}};
 $('#reset').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tüm veriler silinsin mi? Tekrar tıklayın';b.style.color='var(--red)';return}mutate(()=>{S=seed()});b.textContent='Her şeyi sıfırla';b.style.color='';delete b.dataset.sure;toast('Sıfırlandı (Geri al ile dönebilirsiniz)')};
 
